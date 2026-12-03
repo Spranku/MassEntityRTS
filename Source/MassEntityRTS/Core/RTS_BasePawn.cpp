@@ -5,6 +5,8 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/FloatingPawnMovement.h"
+#include "Kismet/KismetMathLibrary.h"
+#include "AIController.h"
 
 // Sets default values
 ARTS_BasePawn::ARTS_BasePawn()
@@ -14,6 +16,7 @@ ARTS_BasePawn::ARTS_BasePawn()
 
 	CapsuleComponent = CreateDefaultSubobject<UCapsuleComponent>(TEXT("CapsuleComponent"));
 	CapsuleComponent->SetCollisionProfileName(UCollisionProfile::Pawn_ProfileName);
+	CapsuleComponent->SetCanEverAffectNavigation(false);
 	RootComponent = CapsuleComponent;
 
 	SelectedIndicator = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SelectedIndicator"));
@@ -40,6 +43,27 @@ void ARTS_BasePawn::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
+	OrientPawnToMovement();
+}
+
+void ARTS_BasePawn::OrientPawnToMovement()
+{
+	if (!bMoving) return;
+
+	FVector MoveDirection = (MoveTargetLocation - GetActorLocation());
+	if (MoveDirection.Length() < AcceptanceDistance)
+	{
+		bMoving = false;
+		return;
+	}
+
+	MoveDirection.Normalize(1);
+	FRotator DesiredRotation = UKismetMathLibrary::MakeRotFromX(MoveDirection);
+	DesiredRotation.Pitch = 0;
+	DesiredRotation.Roll = 0;
+
+	FRotator NewRotator = FMath::RInterpTo(GetActorRotation(), DesiredRotation, GetWorld()->GetDeltaSeconds(), CharacterTurnSpeed);
+	SetActorRotation(NewRotator);
 }
 
 // Called to bind functionality to input
@@ -54,10 +78,16 @@ void ARTS_BasePawn::SelectActor_Implementation(const bool bSelect)
 	SelectedIndicator->SetHiddenInGame(!bSelect);
 }
 
-//void ARTS_BasePawn::SelectActor(const bool bSelect)
-//{
-//	SelectedIndicator->SetHiddenInGame(!bSelect);
-//}
+void ARTS_BasePawn::MoveToLocation_Implementation(const FVector TargetLocation)
+{
+	UE_LOG(LogTemp, Warning, TEXT("Navigation"));
+	MoveTargetLocation = TargetLocation + FVector(0, 0, GetDefaultHalfHeight());
+	bMoving = true;
+
+	auto AIController = Cast<AAIController>(GetController());
+	if (!AIController) return;
+	AIController->MoveToLocation(TargetLocation, AcceptanceDistance);
+}
 
 void ARTS_BasePawn::DeselectActor()
 {
