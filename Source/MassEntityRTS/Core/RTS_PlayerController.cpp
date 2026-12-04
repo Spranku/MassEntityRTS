@@ -89,10 +89,19 @@ void ARTS_PlayerController::CommandSelectedActors(const FInputActionValue& Value
 		int i = SelectedActors.Num() / -2;
  		for (auto* Actor : SelectedActors)
 		{
-			if (Actor && Actor->GetClass()->ImplementsInterface(UNavigableInterface::StaticClass()))
+			if (Actor)
 			{
-				INavigableInterface::Execute_MoveToLocation(Actor, HitResult.Location + FVector(0, 100 * i, 0));
-				++i;
+				if (Actor->GetClass()->ImplementsInterface(UFractionInterface::StaticClass()))
+				{
+					int32 ActorFraction = IFractionInterface::Execute_GetFraction(Actor);
+					if (FractionID != ActorFraction) continue;
+				}
+
+				if (Actor && Actor->GetClass()->ImplementsInterface(UNavigableInterface::StaticClass()))
+				{
+					INavigableInterface::Execute_MoveToLocation(Actor, HitResult.Location + FVector(0, 100 * i, 0));
+					++i;
+				}
 			}
 		}
 	}
@@ -173,20 +182,32 @@ void ARTS_PlayerController::SelectMultiplyActors()
 	RTSHUD->HideSelectionRect();
 	TArray<ARTS_BasePawn*> AllSelectedActors = RTSHUD->GetSelectedActors();
 
-	for (auto* Actor : AllSelectedActors)
+	/* Alone actor */
+	if (AllSelectedActors.Num() == 1)
 	{
-		if (Actor && Actor->GetClass()->ImplementsInterface(USelectableInterface::StaticClass()))
-		{
-			int32 ActorFraction = IFractionInterface::Execute_GetFraction(Actor);
-			if (FractionID != ActorFraction) { continue; }
-		}
-
+		auto* Actor = AllSelectedActors[0];
 		if (Actor && Actor->GetClass()->ImplementsInterface(USelectableInterface::StaticClass()))
 		{
 			ISelectableInterface::Execute_SelectActor(Actor, true);
 			SelectedActors.AddUnique(Actor);
 		}
 	}
+	else
+	{
+		for (auto* Actor : AllSelectedActors)
+		{
+			if (Actor && Actor->GetClass()->ImplementsInterface(USelectableInterface::StaticClass()))
+			{
+				int32 ActorFraction = IFractionInterface::Execute_GetFraction(Actor);
+				if (FractionID != ActorFraction) { continue; }
+			}
 
+			if (Actor && Actor->GetClass()->ImplementsInterface(USelectableInterface::StaticClass()))
+			{
+				ISelectableInterface::Execute_SelectActor(Actor, true);
+				SelectedActors.AddUnique(Actor);
+			}
+		}
+	}
 	OnActorSelectedDelegate.Broadcast(SelectedActors);
 }

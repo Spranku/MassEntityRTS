@@ -83,7 +83,7 @@ void ARTS_ControllerPawn::EdgeScroll()
 
 			if (MouseX < EDGE_TRESHLODS)
 			{
-				MovementInput.X = -1.f;
+				MovementInput.X = (- 1.f);
 			}
 			if (MouseX > (ViewportSize.X - EDGE_TRESHLODS))
 			{
@@ -95,7 +95,7 @@ void ARTS_ControllerPawn::EdgeScroll()
 			}
 			if (MouseY > (ViewportSize.Y - EDGE_TRESHLODS))
 			{
-				MovementInput.Y = -1.f;
+				MovementInput.Y = (- 1.f);
 			}
 
 			if (!MovementInput.IsZero())
