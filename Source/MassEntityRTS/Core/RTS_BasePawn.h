@@ -6,6 +6,8 @@
 #include "GameFramework/Pawn.h"
 #include "Interfaces/SelectableInterface.h"
 #include "Interfaces/NavigableInterface.h"
+#include "Interfaces/BasePawnInterface.h"
+#include "Types/CommonData.h"
 #include "RTS_BasePawn.generated.h"
 
 class UCapsuleComponent;
@@ -13,7 +15,7 @@ class USkeletalMeshComponent;
 class UFloatingPawnMovement;
 
 UCLASS()
-class MASSENTITYRTS_API ARTS_BasePawn : public APawn, public ISelectableInterface, public INavigableInterface
+class MASSENTITYRTS_API ARTS_BasePawn : public APawn, public ISelectableInterface, public INavigableInterface, public IBasePawnInterface
 {
 	GENERATED_BODY()
 
@@ -24,6 +26,15 @@ public:
 	virtual void SelectActor_Implementation(const bool bSelect) override;
 
 	virtual void MoveToLocation_Implementation(const FVector TargetLocation) override;
+
+	// Called every frame
+	virtual void Tick(float DeltaTime) override;
+
+	// Called to bind functionality to input
+	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
+
+	UFUNCTION()
+	void DeselectActor();
 
 private:
 
@@ -38,6 +49,9 @@ private:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UFloatingPawnMovement> FloatingPawnMovement;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Pawn, meta = (AllowPrivateAccess = "true"))
+	EPawnType PawnType = EPawnType::Villager;
 
 protected:
 	// Called when the game starts or when spawned
@@ -58,13 +72,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Pawn Settings")
 	float CharacterTurnSpeed = 5.0f;
 
-public:	
-	// Called every frame
-	virtual void Tick(float DeltaTime) override;
+private:	
 
-	// Called to bind functionality to input
-	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
-
-	UFUNCTION()
-	void DeselectActor();
+	EPawnType GetPawnType_Implementation() const override { return PawnType; };
 };

@@ -175,4 +175,6 @@ void ARTS_PlayerController::SelectMultiplyActors()
 			SelectedActors.AddUnique(Actor);
 		}
 	}
+
+	OnActorSelectedDelegate.Broadcast(SelectedActors);
 }

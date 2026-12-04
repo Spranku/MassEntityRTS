@@ -8,9 +8,11 @@
 
 class UInputMappingContext;
 class UInputAction;
-struct FInputActionValue;
 class ARTS_BasePawn;
 class ARTSHUD;
+struct FInputActionValue;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnActorsSelectedDelegate, const TArray<AActor*>&, SelectedActors);
 
 UCLASS()
 class MASSENTITYRTS_API ARTS_PlayerController : public APlayerController
@@ -23,6 +25,9 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UInputMappingContext> DefaultInputMappingContext;
+
+	UPROPERTY(BlueprintAssignable, Category = "Delegates")
+	FOnActorsSelectedDelegate OnActorSelectedDelegate;
 
 private:
 

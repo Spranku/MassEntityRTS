@@ -25,7 +25,7 @@ void ARTSHUD::SelectActorsInRect()
 	FVector2D SecondPoint = SelectionRectStart + SelectionRectSize;
 
 	GetActorsInSelectionRectangle<AActor>(FirstPoint, SecondPoint, SelectedActors, false);
-	for (auto* i : SelectedActors)
+	for (const auto& i : SelectedActors)
 	{
 		UE_LOG(LogTemp, Error, TEXT("ActorsInRectangle: %s"), *i->GetName());
 	}
