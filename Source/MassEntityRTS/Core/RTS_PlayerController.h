@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "Interfaces/FractionInterface.h"
 #include "RTS_PlayerController.generated.h"
 
 class UInputMappingContext;
@@ -15,7 +16,7 @@ struct FInputActionValue;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnActorsSelectedDelegate, const TArray<AActor*>&, SelectedActors);
 
 UCLASS()
-class MASSENTITYRTS_API ARTS_PlayerController : public APlayerController
+class MASSENTITYRTS_API ARTS_PlayerController : public APlayerController, public IFractionInterface
 {
 	GENERATED_BODY()
 	
@@ -28,6 +29,9 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Delegates")
 	FOnActorsSelectedDelegate OnActorSelectedDelegate;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Pawn, meta = (AllowPrivateAccess = "true"))
+	int32 FractionID = 1;
 
 private:
 
@@ -50,6 +54,10 @@ private:
 	FVector2D SelectionStartPosition = FVector2D(0);
 
 	FVector2D SelectionSize = FVector2D(0);
+
+	int32 GetFraction_Implementation() const override { return FractionID; }
+
+	void SetFraction_Implementation(int32 NewFraction) override { FractionID = NewFraction; }
 
 protected:
 

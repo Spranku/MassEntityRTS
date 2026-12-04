@@ -2,6 +2,7 @@
 
 
 #include "HUD/RTSHUD.h"
+#include "Core/RTS_BasePawn.h"
 
 void ARTSHUD::DrawHUD()
 {
@@ -24,7 +25,7 @@ void ARTSHUD::SelectActorsInRect()
 	FVector2D FirstPoint = SelectionRectStart;
 	FVector2D SecondPoint = SelectionRectStart + SelectionRectSize;
 
-	GetActorsInSelectionRectangle<AActor>(FirstPoint, SecondPoint, SelectedActors, false);
+	GetActorsInSelectionRectangle<ARTS_BasePawn>(FirstPoint, SecondPoint, SelectedActors, false);
 	for (const auto& i : SelectedActors)
 	{
 		UE_LOG(LogTemp, Error, TEXT("ActorsInRectangle: %s"), *i->GetName());
