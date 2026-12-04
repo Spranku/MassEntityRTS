@@ -55,7 +55,7 @@ private:
 	EPawnType PawnType = EPawnType::Villager;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Pawn, meta = (AllowPrivateAccess = "true"))
-	int32 FractionID = 0;
+	int32 FractionID = 1;
 
 protected:
 	// Called when the game starts or when spawned

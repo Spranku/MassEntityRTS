@@ -6,6 +6,7 @@
 #include "GameFramework/HUD.h"
 #include "RTSHUD.generated.h"
 
+class ARTS_BasePawn;
 /**
  * 
  */
@@ -25,7 +26,7 @@ private:
 	FVector2D SelectionRectSize;
 
 	UPROPERTY()
-	TArray<AActor*> SelectedActors;
+	TArray<ARTS_BasePawn*> SelectedActors;
 
 protected:
 
@@ -43,5 +44,5 @@ public:
 	void HideSelectionRect() { bDrawSelectionRect = false; bSelectActos = true; }
 
 	UFUNCTION(BlueprintPure)
-	TArray<AActor*> GetSelectedActors() const { return SelectedActors; }
+	TArray<ARTS_BasePawn*> GetSelectedActors() const { return SelectedActors; }
 };

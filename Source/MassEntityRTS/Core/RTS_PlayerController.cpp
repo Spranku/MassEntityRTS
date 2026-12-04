@@ -165,10 +165,16 @@ void ARTS_PlayerController::SelectMultiplyActors()
 	/* Select new actors */
 	SelectedActors.Empty();
 	RTSHUD->HideSelectionRect();
-	TArray<AActor*> AllSelectedActors = RTSHUD->GetSelectedActors();
+	TArray<ARTS_BasePawn*> AllSelectedActors = RTSHUD->GetSelectedActors();
 
 	for (auto* Actor : AllSelectedActors)
 	{
+		if (Actor && Actor->GetClass()->ImplementsInterface(USelectableInterface::StaticClass()))
+		{
+			int32 ActorFraction = IFractionInterface::Execute_GetFraction(Actor);
+			if (FractionID != ActorFraction) { continue; }
+		}
+
 		if (Actor && Actor->GetClass()->ImplementsInterface(USelectableInterface::StaticClass()))
 		{
 			ISelectableInterface::Execute_SelectActor(Actor, true);
