@@ -7,6 +7,7 @@
 #include "Interfaces/SelectableInterface.h"
 #include "Interfaces/NavigableInterface.h"
 #include "Interfaces/BasePawnInterface.h"
+#include "Interfaces/FractionInterface.h"
 #include "Types/CommonData.h"
 #include "RTS_BasePawn.generated.h"
 
@@ -15,7 +16,7 @@ class USkeletalMeshComponent;
 class UFloatingPawnMovement;
 
 UCLASS()
-class MASSENTITYRTS_API ARTS_BasePawn : public APawn, public ISelectableInterface, public INavigableInterface, public IBasePawnInterface
+class MASSENTITYRTS_API ARTS_BasePawn : public APawn, public ISelectableInterface, public INavigableInterface, public IBasePawnInterface, public IFractionInterface
 {
 	GENERATED_BODY()
 
@@ -53,6 +54,9 @@ private:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Pawn, meta = (AllowPrivateAccess = "true"))
 	EPawnType PawnType = EPawnType::Villager;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Pawn, meta = (AllowPrivateAccess = "true"))
+	int32 FractionID = 0;
+
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
@@ -74,5 +78,10 @@ protected:
 
 private:	
 
-	EPawnType GetPawnType_Implementation() const override { return PawnType; };
+	int32 GetFraction_Implementation() const override { return FractionID; }
+
+	EPawnType GetPawnType_Implementation() const override { return PawnType; }
+
+	void SetFraction_Implementation(int32 NewFraction) override { FractionID = NewFraction; }
+
 };

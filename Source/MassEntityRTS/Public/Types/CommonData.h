@@ -58,3 +58,15 @@ struct FPawnData : public FTableRowBase
 	int32 BaseHealth = 100;
 };
 
+USTRUCT(BlueprintType)
+struct FFractionData : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fraction")
+	FString FractionName = TEXT("");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fraction")
+	FLinearColor FractionColor = FLinearColor::Red;
+};
+
