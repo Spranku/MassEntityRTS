@@ -101,6 +101,12 @@ void ARTS_PlayerController::CommandSelectedActors(const FInputActionValue& Value
 		/* Once actor */
 		if (SelectedActor)
 		{
+			if (SelectedActor->GetClass()->ImplementsInterface(UFractionInterface::StaticClass()))
+			{
+				int32 ActorFraction = IFractionInterface::Execute_GetFraction(SelectedActor);
+				if (FractionID != ActorFraction) return;
+			}
+
 			UE_LOG(LogTemp, Warning, TEXT("CommandAction: %s"), *SelectedActor->GetName());
 
 			if (SelectedActor->GetClass()->ImplementsInterface(UNavigableInterface::StaticClass()))
