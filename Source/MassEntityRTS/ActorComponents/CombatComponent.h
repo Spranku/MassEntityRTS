@@ -33,6 +33,9 @@ public:
 
     UPROPERTY(BlueprintAssignable) FOnAttackPerformed OnAttackPerformed;
 
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat")
+    float MoveRefreshRate = 0.4f;
+
     UFUNCTION(BlueprintCallable) 
     bool StartAttack(AActor* Target);
 
@@ -66,5 +69,5 @@ private:
 
     bool IsHostile(AActor* Other) const;
 
-		
+    float LateralOffset = 0.f;
 };

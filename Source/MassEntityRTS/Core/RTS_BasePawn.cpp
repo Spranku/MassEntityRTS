@@ -58,23 +58,6 @@ void ARTS_BasePawn::Tick(float DeltaTime)
 
 void ARTS_BasePawn::OrientPawnToMovement()
 {
-	/*if (!bMoving) return;
-
-	FVector MoveDirection = (MoveTargetLocation - GetActorLocation());
-	if (MoveDirection.Length() < AcceptanceDistance)
-	{
-		bMoving = false;
-		return;
-	}
-
-	MoveDirection.Normalize(1);
-	FRotator DesiredRotation = UKismetMathLibrary::MakeRotFromX(MoveDirection);
-	DesiredRotation.Pitch = 0;
-	DesiredRotation.Roll = 0;
-
-	FRotator NewRotator = FMath::RInterpTo(GetActorRotation(), DesiredRotation, GetWorld()->GetDeltaSeconds(), CharacterTurnSpeed);
-	SetActorRotation(NewRotator);*/
-
 	FVector MoveDirection = GetVelocity().GetSafeNormal2D();
 	if (MoveDirection.IsNearlyZero())
 	{
@@ -105,8 +88,14 @@ void ARTS_BasePawn::HandleDamageTaken(float Amount, AActor* DamageInstigator)
 
 void ARTS_BasePawn::Attack_Implementation(AActor* Target)
 {
-	UE_LOG(LogTemp, Error, TEXT("Attack_Implementation"));
-	if (CombatComponent) CombatComponent->StartAttack(Target);
+	if (!CombatComponent) return;
+
+	// disble old movement
+	bMoving = false;
+	if (AAIController* AI = Cast<AAIController>(GetController()))
+		AI->StopMovement();
+
+	CombatComponent->StartAttack(Target);
 }
 
 // Called to bind functionality to input

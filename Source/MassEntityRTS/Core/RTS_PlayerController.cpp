@@ -42,17 +42,12 @@ void ARTS_PlayerController::SetupInputComponent()
 		EnhancedInputComponent->BindAction(SelectAction, ETriggerEvent::Triggered, this, &ARTS_PlayerController::SelectOnGoing);
 		EnhancedInputComponent->BindAction(AttackAction, ETriggerEvent::Started, this, &ARTS_PlayerController::TryAttack);
 		EnhancedInputComponent->BindAction(SelectAction, ETriggerEvent::Completed, this, &ARTS_PlayerController::SelectEnd);
-
-
 		EnhancedInputComponent->BindAction(CommandAction, ETriggerEvent::Completed, this, &ARTS_PlayerController::CommandSelectedActors);
 	}
-
 }
 
 void ARTS_PlayerController::Select(const FInputActionValue& Value)
 {
-	//UE_LOG(LogTemp, Warning, TEXT("SelectAction"));
-
 	FHitResult HitResult;
 	GetHitResultUnderCursor(ECollisionChannel::ECC_Camera, false, HitResult);
 
@@ -69,8 +64,6 @@ void ARTS_PlayerController::Select(const FInputActionValue& Value)
 
 	if (SelectedActor)
 	{
-		//UE_LOG(LogTemp, Warning, TEXT("Selected Actor: %s"), *SelectedActor->GetName());
-
 		if (SelectedActor->GetClass()->ImplementsInterface(USelectableInterface::StaticClass()))
 		{
 			ISelectableInterface::Execute_SelectActor(SelectedActor, true);
@@ -171,25 +164,6 @@ void ARTS_PlayerController::TryAttack(const FInputActionValue& Value)
 	UE_LOG(LogTemp, Warning, TEXT("Try to attack!"));
 	if (SelectedActors.IsEmpty()) return;
 	
-
-	/*FHitResult HitResult;
-	GetHitResultUnderCursor(ECollisionChannel::ECC_Visibility, false, HitResult);
-
-	auto* TargetActor = HitResult.GetActor();
-	if (!TargetActor) return;
-
-	if (TargetActor->GetClass()->ImplementsInterface(USelectableInterface::StaticClass()))
-	{
-		UE_LOG(LogTemp, Error, TEXT("Found actor! %s"), *TargetActor->GetName());
-		for (auto* Actor : SelectedActors)
-		{
-			if (Actor && Actor->GetClass()->ImplementsInterface(UActionsInterface::StaticClass()))
-			{
-				IActionsInterface::Execute_Attack(Actor, TargetActor);
-			}
-		}
-	}*/
-	
 	TArray<AActor*> TargetsToCommand = SelectedActors;
 	if (TargetsToCommand.IsEmpty() && IsValid(SelectedActor))
 		TargetsToCommand.Add(SelectedActor);
@@ -197,13 +171,12 @@ void ARTS_PlayerController::TryAttack(const FInputActionValue& Value)
 
 	FHitResult Hit;
 	GetHitResultUnderCursor(ECC_Visibility, false, Hit);
-	AActor* TargetActor = Hit.GetActor();
+	auto* TargetActor = Hit.GetActor();
 	if (!IsValid(TargetActor) || TargetActor == this) return;
 
-	for (AActor* Unit : TargetsToCommand)
+	for (auto* Unit : TargetsToCommand)
 		if (IsValid(Unit) && Unit->GetClass()->ImplementsInterface(UActionsInterface::StaticClass()))
 			IActionsInterface::Execute_Attack(Unit, TargetActor);
-
 }
 
 void ARTS_PlayerController::SelectMultiplyActors()

@@ -25,6 +25,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aggro") 
 	float AcquireInterval = 0.5f;
 
+	UPROPERTY(EditAnywhere, Category = "Aggro|Debug") 
+	bool bShowDebugRadius = true;
+
+	void ForceAcquire() { AcquireTick(); };
+
 protected:
 	// Called when the game starts
 	virtual void BeginPlay() override;

@@ -43,7 +43,14 @@ void UAggroComponent::EndPlay(const EEndPlayReason::Type Reason)
 void UAggroComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-    //UE_LOG(LogTemp, Warning, TEXT("Tick component calls"));
+
+#if ENABLE_DRAW_DEBUG
+    if (bShowDebugRadius && GetWorld())
+    {
+        DrawDebugSphere(GetWorld(), GetOwner()->GetActorLocation(),
+            AggroRadius, 24, FColor::Red, false, -1.f, 0, 1.f);
+    }
+#endif
 }
 
 void UAggroComponent::AcquireTick()
@@ -66,7 +73,7 @@ void UAggroComponent::AcquireTick()
 
     for (const FOverlapResult& O : Overlaps)
     {
-        AActor* Other = O.GetActor();
+        auto* Other = O.GetActor();
         if (!IsValid(Other) || Other == Owner) continue;
         if (!Other->GetClass()->ImplementsInterface(UFractionInterface::StaticClass())) continue;
         if (!Other->GetClass()->ImplementsInterface(UActionsInterface::StaticClass()))  continue;

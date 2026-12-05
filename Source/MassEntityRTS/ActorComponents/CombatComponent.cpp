@@ -3,6 +3,7 @@
 
 #include "ActorComponents/CombatComponent.h"
 #include "ActorComponents/HealthComponent.h"
+#include "ActorComponents/AggroComponent.h"
 #include "Core/RTS_BasePawn.h"
 #include "Interfaces/ActionsInterface.h"
 #include "Interfaces/FractionInterface.h"
@@ -32,9 +33,9 @@ bool UCombatComponent::StartAttack(AActor* Target)
 		return false;
 
 	CurrentTarget = Target;
+	LateralOffset = FMath::FRandRange(-0.6f, 0.6f) * AttackRange;
 	bIsChasing = false;
-	TimeSinceMoveAttempt = 0.f;
-	UE_LOG(LogTemp, Warning, TEXT("[%s] StartAttack OK -> %s"), *GetOwner()->GetName(), *Target->GetName());
+	TimeSinceMoveAttempt = 1.f;
 	return true;
 }
 
@@ -42,9 +43,9 @@ void UCombatComponent::StopCombat()
 {
 	CurrentTarget.Reset();
 	bIsChasing = false;
-	if (APawn* Pawn = Cast<APawn>(GetOwner()))
-		if (AAIController* AI = Cast<AAIController>(Pawn->GetController()))
-			AI->StopMovement();
+	TimeSinceMoveAttempt = 0.f;
+	if (APawn* Pawn = Cast<APawn>(GetOwner())) if (AAIController* AI = Cast<AAIController>(Pawn->GetController())) 
+		AI->StopMovement();
 }
 
 void UCombatComponent::ApplyDamageToTarget()
@@ -60,10 +61,8 @@ void UCombatComponent::ApplyDamageToTarget()
 void UCombatComponent::BeginPlay()
 {
 	Super::BeginPlay();
-	UE_LOG(LogTemp, Warning, TEXT("[%s] CombatComponent BeginPlay, tickEnabled=%d, canEverTick=%d"),
-		*GetOwner()->GetName(),
-		PrimaryComponentTick.bStartWithTickEnabled,
-		PrimaryComponentTick.bCanEverTick);
+
+	LateralOffset = FMath::FRandRange(-0.6f, 0.6f) * AttackRange;
 	// ...
 	
 }
@@ -73,17 +72,17 @@ void UCombatComponent::BeginPlay()
 void UCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-	//UE_LOG(LogTemp, Warning, TEXT("[%s] Tick inCombat=%d"),
-	//	*GetOwner()->GetName(), IsInCombat());
+
 	AActor* Target = CurrentTarget.Get();
 	if (!Target) return;
-
 	
 	if (auto* HC = Target->FindComponentByClass<UHealthComponent>(); HC && HC->IsDead())
 	{
 		StopCombat();
-		return;
+		if (auto* Aggro = GetOwner()->FindComponentByClass<UAggroComponent>())
+			Aggro->ForceAcquire();
 	}
+	if (!CurrentTarget.IsValid()) return;
 
 	UpdateChaseOrAttack(DeltaTime);
 }
@@ -95,9 +94,12 @@ void UCombatComponent::UpdateChaseOrAttack(float DeltaTime)
 	if (!Pawn || !Target) return;
 
 	const float DistSq = FVector::DistSquared2D(Pawn->GetActorLocation(), Target->GetActorLocation());
-	const float RangeSq = AttackRange * AttackRange;
+	const float RangeSq = FMath::Square(AttackRange * 1.1f);
+	const bool  bInRange = DistSq <= RangeSq;
 
-	if (DistSq <= RangeSq)
+	TimeSinceMoveAttempt += DeltaTime;
+
+	if (bInRange)
 	{
 		if (bIsChasing)
 		{
@@ -105,23 +107,35 @@ void UCombatComponent::UpdateChaseOrAttack(float DeltaTime)
 				AI->StopMovement();
 			bIsChasing = false;
 		}
-
 		FaceTarget(Pawn, Target, DeltaTime);
 		TryPerformAttack();
 		return;
 	}
 
-	
-	TimeSinceMoveAttempt += DeltaTime;
-	if (bIsChasing) return;
-	if (TimeSinceMoveAttempt < 0.3f) return;
-
+	if (TimeSinceMoveAttempt < MoveRefreshRate) return;
 	TimeSinceMoveAttempt = 0.f;
+
 	AAIController* AI = Cast<AAIController>(Pawn->GetController());
 	if (!AI) return;
 
-	const float Accept = FMath::Max(AttackRange * 0.85f, 50.f);
-	auto Res = AI->MoveToActor(Target, Accept, /*bStopOnOverlap*/ true, /*bUsePathfinding*/ true, false);
+	const FVector ToTarget = (Target->GetActorLocation() - Pawn->GetActorLocation()).GetSafeNormal2D();
+	if (ToTarget.IsNearlyZero()) return;
+
+	const FVector Tangent = FVector::CrossProduct(FVector::UpVector, ToTarget);
+	const FVector Goal = Target->GetActorLocation()
+		- ToTarget * (AttackRange * 0.7f)
+		+ Tangent * LateralOffset;
+
+	const float Accept = FMath::Max(AttackRange * 0.2f, 30.f);
+
+	const auto Res = AI->MoveToLocation(
+		Goal,
+		Accept,
+		/*bStopOnOverlap*/ true,
+		/*bUsePathfinding*/ true,
+		/*bProjectDestinationToNavigation*/ true,
+		/*bCanStrafe*/ false);
+
 	bIsChasing = (Res != EPathFollowingRequestResult::Failed);
 }
 
