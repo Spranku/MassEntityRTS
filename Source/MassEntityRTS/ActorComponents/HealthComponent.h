@@ -30,6 +30,9 @@ public:
 	UPROPERTY(BlueprintAssignable) 
 	FOnDeath OnDeath;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Health")
+	TArray<TSoftObjectPtr<UAnimMontage>> DeathMontages;
+
 	UFUNCTION(BlueprintCallable) 
 	void ApplyDamage(float Amount, AActor* DamageInstigator);
 

@@ -29,12 +29,23 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat") 
     float FaceTurnSpeed = 8.f;
 
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat") bool bUseAnimNotifyForDamage = false;
-
-    UPROPERTY(BlueprintAssignable) FOnAttackPerformed OnAttackPerformed;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat") 
+    bool bUseAnimNotifyForDamage = false;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat")
     float MoveRefreshRate = 0.4f;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat")
+    float AutoAcquireRadius = 1500.f;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat")
+    bool bAutoAcquireOnTargetDeath = true;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
+    TArray<TSoftObjectPtr<UAnimMontage>> AttackMontages;
+
+    UPROPERTY(BlueprintAssignable) 
+    FOnAttackPerformed OnAttackPerformed;
 
     UFUNCTION(BlueprintCallable) 
     bool StartAttack(AActor* Target);
@@ -68,6 +79,8 @@ private:
     void TryPerformAttack();
 
     bool IsHostile(AActor* Other) const;
+
+    AActor* FindNearestHostile(float Radius) const;
 
     float LateralOffset = 0.f;
 };
