@@ -3,11 +3,15 @@
 
 #include "Core/RTS_PlayerController.h"
 #include "InputMappingContext.h"
+#include "ActorComponents/HealthComponent.h"
+#include "ActorComponents/CombatComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedInputComponent.h"
 #include "InputActionValue.h"
 #include "Core/RTS_BasePawn.h"
 #include "HUD/RTSHUD.h"
+#include "Engine/OverlapResult.h"
+#include "EngineUtils.h"
 
 ARTS_PlayerController::ARTS_PlayerController()
 {
@@ -19,7 +23,31 @@ void ARTS_PlayerController::BeginPlay()
 	Super::BeginPlay();
 
 	RTSHUD = Cast<ARTSHUD>(GetHUD());
+}
 
+void ARTS_PlayerController::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	static float LastStatTime = 0.f;
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (Now - LastStatTime < 1.f) return;
+	LastStatTime = Now;
+
+	int32 AliveP = 0, EngagedP = 0, AliveE = 0, EngagedE = 0;
+	for (TActorIterator<ARTS_BasePawn> It(GetWorld()); It; ++It)
+	{
+		const bool bDead = It->HealthComponent && It->HealthComponent->IsDead();
+		const bool bEng = It->CombatComponent && It->CombatComponent->IsInCombat();
+		if (It->FractionID == FractionID)
+		{
+			if (!bDead) { ++AliveP; if (bEng) ++EngagedP; }
+		}
+		else
+		{
+			if (!bDead) { ++AliveE; if (bEng) ++EngagedE; }
+		}
+	}
 }
 
 void ARTS_PlayerController::SetupInputComponent()
@@ -161,22 +189,54 @@ void ARTS_PlayerController::SelectEnd(const FInputActionValue& Value)
 
 void ARTS_PlayerController::TryAttack(const FInputActionValue& Value)
 {
-	UE_LOG(LogTemp, Warning, TEXT("Try to attack!"));
 	if (SelectedActors.IsEmpty()) return;
-	
-	TArray<AActor*> TargetsToCommand = SelectedActors;
-	if (TargetsToCommand.IsEmpty() && IsValid(SelectedActor))
-		TargetsToCommand.Add(SelectedActor);
-	if (TargetsToCommand.IsEmpty()) return;
+
+	TArray<AActor*> Units = SelectedActors;
+	if (Units.IsEmpty() && IsValid(SelectedActor)) Units.Add(SelectedActor);
+	if (Units.IsEmpty()) return;
 
 	FHitResult Hit;
 	GetHitResultUnderCursor(ECC_Visibility, false, Hit);
-	auto* TargetActor = Hit.GetActor();
-	if (!IsValid(TargetActor) || TargetActor == this) return;
+	if (!Hit.bBlockingHit) return;
 
-	for (auto* Unit : TargetsToCommand)
-		if (IsValid(Unit) && Unit->GetClass()->ImplementsInterface(UActionsInterface::StaticClass()))
-			IActionsInterface::Execute_Attack(Unit, TargetActor);
+	/* Get all enemies near click point */
+	constexpr float ClickRadius = 1200.f;
+	TArray<FOverlapResult> Overlaps;
+	FCollisionObjectQueryParams ObjParams(ECC_Pawn);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(ClickAcquire), false, this);
+	GetWorld()->OverlapMultiByObjectType(
+		Overlaps, Hit.Location, FQuat::Identity, ObjParams,
+		FCollisionShape::MakeSphere(ClickRadius), Params);
+
+	TArray<AActor*> Enemies;
+	Enemies.AddUnique(Hit.GetActor());
+	for (const FOverlapResult& O : Overlaps)
+	{
+		auto* A = O.GetActor();
+		if (!IsValid(A)) continue;
+		if (!A->GetClass()->ImplementsInterface(UFractionInterface::StaticClass())) continue;
+		if (IFractionInterface::Execute_GetFraction(A) == FractionID) continue;
+		if (auto* HC = A->FindComponentByClass<UHealthComponent>(); HC && HC->IsDead()) continue;
+		Enemies.AddUnique(A);
+	}
+	if (Enemies.IsEmpty()) return;
+
+	/* Near enemy for every unit */
+	for (AActor* Unit : Units)
+	{
+		if (!IsValid(Unit)) continue;
+		if (!Unit->GetClass()->ImplementsInterface(UActionsInterface::StaticClass())) continue;
+
+		/* Sort by distance */
+		Enemies.Sort([Unit](const AActor& A, const AActor& B)
+			{
+				return FVector::DistSquared2D(Unit->GetActorLocation(), A.GetActorLocation())
+					< FVector::DistSquared2D(Unit->GetActorLocation(), B.GetActorLocation());
+			});
+
+		const int32 Pick = FMath::RandRange(0, FMath::Min(2, Enemies.Num() - 1));
+		IActionsInterface::Execute_Attack(Unit, Enemies[Pick]);
+	}
 }
 
 void ARTS_PlayerController::SelectMultiplyActors()

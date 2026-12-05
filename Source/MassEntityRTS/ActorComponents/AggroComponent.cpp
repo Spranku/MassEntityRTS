@@ -26,9 +26,6 @@ void UAggroComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
-    UE_LOG(LogTemp, Warning, TEXT("[%s] AggroComponent BeginPlay bEnabled=%d interval=%.2f world=%d"),
-        *GetOwner()->GetName(), bEnabled, AcquireInterval, GetWorld() != nullptr);
-
 	if (bEnabled && AcquireInterval > 0.f)
 		GetWorld()->GetTimerManager().SetTimer(TimerHandle, this, &UAggroComponent::AcquireTick, AcquireInterval, true, 0.2f);
 	
@@ -55,7 +52,7 @@ void UAggroComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 
 void UAggroComponent::AcquireTick()
 {
-    AActor* Owner = GetOwner();
+    auto* Owner = GetOwner();
     if (!bEnabled || !IsValid(Owner)) return;
 
     if (auto* Combat = Owner->FindComponentByClass<UCombatComponent>(); Combat && Combat->IsInCombat()) return;

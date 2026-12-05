@@ -75,9 +75,9 @@ void ARTS_BasePawn::OrientPawnToMovement()
 void ARTS_BasePawn::HandleDeath(AActor* Killer)
 {
 	if (CombatComponent) CombatComponent->StopCombat();
-	SetActorHiddenInGame(true);
+	//SetActorHiddenInGame(true);
 	SetActorEnableCollision(false);
-	SetLifeSpan(0.1f);
+	SetLifeSpan(3.0f);
 }
 
 void ARTS_BasePawn::HandleDamageTaken(float Amount, AActor* DamageInstigator)
