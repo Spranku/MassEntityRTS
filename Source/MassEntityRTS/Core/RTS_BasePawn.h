@@ -15,6 +15,8 @@
 class UCapsuleComponent;
 class USkeletalMeshComponent;
 class UFloatingPawnMovement;
+class UHealthComponent;
+class UCombatComponent;
 
 UCLASS()
 class MASSENTITYRTS_API ARTS_BasePawn : public APawn, public ISelectableInterface, public INavigableInterface, public IBasePawnInterface, public IFractionInterface, public IActionsInterface
@@ -29,6 +31,8 @@ public:
 
 	virtual void MoveToLocation_Implementation(const FVector TargetLocation) override;
 
+	void Attack_Implementation(AActor* Target) override;
+
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
 
@@ -37,6 +41,12 @@ public:
 
 	UFUNCTION()
 	void DeselectActor();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RTS")
+	UHealthComponent* HealthComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RTS")
+	UCombatComponent* CombatComponent;
 
 private:
 
@@ -63,6 +73,12 @@ protected:
 	virtual void BeginPlay() override;
 
 	void OrientPawnToMovement();
+
+	UFUNCTION() 
+	void HandleDeath(AActor* Killer);
+
+	UFUNCTION() 
+	void HandleDamageTaken(float Amount, AActor* DamageInstigator);
 
 	bool bMoving = false;
 

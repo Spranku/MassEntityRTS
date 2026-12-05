@@ -2,6 +2,8 @@
 
 
 #include "Core/RTS_BasePawn.h"
+#include "ActorComponents/HealthComponent.h"
+#include "ActorComponents/CombatComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/FloatingPawnMovement.h"
@@ -29,6 +31,9 @@ ARTS_BasePawn::ARTS_BasePawn()
 
 	FloatingPawnMovement = CreateDefaultSubobject<UFloatingPawnMovement>(TEXT("FloatingPawnMovement"));
 
+	HealthComponent = CreateDefaultSubobject<UHealthComponent>(TEXT("HealthComponent"));
+	CombatComponent = CreateDefaultSubobject<UCombatComponent>(TEXT("CombatComponent"));
+
 }
 
 // Called when the game starts or when spawned
@@ -36,6 +41,11 @@ void ARTS_BasePawn::BeginPlay()
 {
 	Super::BeginPlay();
 	
+	if (HealthComponent)
+	{
+		HealthComponent->OnDeath.AddDynamic(this, &ARTS_BasePawn::HandleDeath);
+		HealthComponent->OnDamageTaken.AddDynamic(this, &ARTS_BasePawn::HandleDamageTaken);
+	}
 }
 
 // Called every frame
@@ -48,7 +58,7 @@ void ARTS_BasePawn::Tick(float DeltaTime)
 
 void ARTS_BasePawn::OrientPawnToMovement()
 {
-	if (!bMoving) return;
+	/*if (!bMoving) return;
 
 	FVector MoveDirection = (MoveTargetLocation - GetActorLocation());
 	if (MoveDirection.Length() < AcceptanceDistance)
@@ -63,7 +73,40 @@ void ARTS_BasePawn::OrientPawnToMovement()
 	DesiredRotation.Roll = 0;
 
 	FRotator NewRotator = FMath::RInterpTo(GetActorRotation(), DesiredRotation, GetWorld()->GetDeltaSeconds(), CharacterTurnSpeed);
-	SetActorRotation(NewRotator);
+	SetActorRotation(NewRotator);*/
+
+	FVector MoveDirection = GetVelocity().GetSafeNormal2D();
+	if (MoveDirection.IsNearlyZero())
+	{
+		if (!bMoving) return;
+		MoveDirection = (MoveTargetLocation - GetActorLocation()).GetSafeNormal2D();
+		if (MoveDirection.IsNearlyZero()) return;
+	}
+
+	FRotator Desired = UKismetMathLibrary::MakeRotFromX(MoveDirection);
+	Desired.Pitch = 0; Desired.Roll = 0;
+	SetActorRotation(FMath::RInterpTo(GetActorRotation(), Desired,
+		GetWorld()->GetDeltaSeconds(), CharacterTurnSpeed));
+}
+
+void ARTS_BasePawn::HandleDeath(AActor* Killer)
+{
+	if (CombatComponent) CombatComponent->StopCombat();
+	SetActorHiddenInGame(true);
+	SetActorEnableCollision(false);
+	SetLifeSpan(0.1f);
+}
+
+void ARTS_BasePawn::HandleDamageTaken(float Amount, AActor* DamageInstigator)
+{
+	if (CombatComponent && !CombatComponent->IsInCombat() && IsValid(DamageInstigator))
+		CombatComponent->StartAttack(DamageInstigator);
+}
+
+void ARTS_BasePawn::Attack_Implementation(AActor* Target)
+{
+	UE_LOG(LogTemp, Error, TEXT("Attack_Implementation"));
+	if (CombatComponent) CombatComponent->StartAttack(Target);
 }
 
 // Called to bind functionality to input
@@ -80,7 +123,8 @@ void ARTS_BasePawn::SelectActor_Implementation(const bool bSelect)
 
 void ARTS_BasePawn::MoveToLocation_Implementation(const FVector TargetLocation)
 {
-	UE_LOG(LogTemp, Warning, TEXT("Navigation"));
+	if (CombatComponent) CombatComponent->StopCombat();
+
 	MoveTargetLocation = TargetLocation + FVector(0, 0, GetDefaultHalfHeight());
 	bMoving = true;
 

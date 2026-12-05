@@ -172,7 +172,7 @@ void ARTS_PlayerController::TryAttack(const FInputActionValue& Value)
 	if (SelectedActors.IsEmpty()) return;
 	
 
-	FHitResult HitResult;
+	/*FHitResult HitResult;
 	GetHitResultUnderCursor(ECollisionChannel::ECC_Visibility, false, HitResult);
 
 	auto* TargetActor = HitResult.GetActor();
@@ -188,9 +188,21 @@ void ARTS_PlayerController::TryAttack(const FInputActionValue& Value)
 				IActionsInterface::Execute_Attack(Actor, TargetActor);
 			}
 		}
-	}
+	}*/
 	
+	TArray<AActor*> TargetsToCommand = SelectedActors;
+	if (TargetsToCommand.IsEmpty() && IsValid(SelectedActor))
+		TargetsToCommand.Add(SelectedActor);
+	if (TargetsToCommand.IsEmpty()) return;
 
+	FHitResult Hit;
+	GetHitResultUnderCursor(ECC_Visibility, false, Hit);
+	AActor* TargetActor = Hit.GetActor();
+	if (!IsValid(TargetActor) || TargetActor == this) return;
+
+	for (AActor* Unit : TargetsToCommand)
+		if (IsValid(Unit) && Unit->GetClass()->ImplementsInterface(UActionsInterface::StaticClass()))
+			IActionsInterface::Execute_Attack(Unit, TargetActor);
 
 }
 
