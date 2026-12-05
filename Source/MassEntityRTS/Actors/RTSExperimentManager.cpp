@@ -14,10 +14,59 @@
 #include "UnrealClient.h"
 #include "RHI.h"
 #include "RHIStats.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Algo/MaxElement.h"
 
 ARTSExperimentManager::ARTSExperimentManager()
 {
     PrimaryActorTick.bCanEverTick = false;
+}
+
+void ARTSExperimentManager::RestartExperiment()
+{
+    StartExperiment();
+}
+
+void ARTSExperimentManager::AdvanceToNextN()
+{
+    if (NSequence.Num() == 0) return;
+
+    ++CurrentNIndex;
+    if (CurrentNIndex >= NSequence.Num())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[Experiment] series done (%d runs)"), NSequence.Num());
+        OnExperimentFinished.Broadcast();
+
+        if (bQuitOnSeriesEnd)
+        {
+            if (auto* PC = GetWorld()->GetFirstPlayerController())
+                UKismetSystemLibrary::QuitGame(GetWorld(), PC, EQuitPreference::Quit, false);
+        }
+        return;
+    }
+
+    UnitsPerSide = NSequence[CurrentNIndex];
+    RestartExperiment();
+}
+
+void ARTSExperimentManager::SwitchToMode(EExperimentMode NewMode)
+{
+    Mode = NewMode;
+   
+    CurrentNIndex = 0;
+    UnitsPerSide = NSequence.Num() > 0 ? NSequence[0] : UnitsPerSide;
+    RestartExperiment();
+}
+
+void ARTSExperimentManager::RunMassEntityTest()
+{
+    UE_LOG(LogTemp, Warning, TEXT("[Experiment] switching to Mass, starting series"));
+    SwitchToMode(EExperimentMode::Mass);
+}
+
+bool ARTSExperimentManager::IsLastNInSequence() const
+{
+    return NSequence.Num() == 0 || CurrentNIndex >= NSequence.Num() - 1;
 }
 
 void ARTSExperimentManager::BeginPlay()
@@ -38,39 +87,32 @@ void ARTSExperimentManager::StartExperiment()
     auto* World = GetWorld();
     if (!World) return;
 
-    /* Get all spawners if don`t have */
-    if (PlayerSpawners.Num() == 0 || EnemySpawners.Num() == 0)
-    {
-        for (TActorIterator<ARTSActorSpawner> It(World); It; ++It)
-        {
-            if (It->FractionID == 1)      PlayerSpawners.Add(*It);
-            else if (It->FractionID == 2) EnemySpawners.Add(*It);
-        }
-    }
+    CleanupExperiment();
+    SpawnAll();
 
-    /* Spawn */
-    for (ARTSActorSpawner* S : PlayerSpawners) if (S) S->SpawnActors();
-    for (ARTSActorSpawner* S : EnemySpawners)  if (S) S->SpawnActors();
-
-    /* CSV path */
+    // CSV
     const FString Dir = FPaths::ProjectSavedDir() / TEXT("Profiling") / CsvSubfolder;
     IPlatformFile& PF = FPlatformFileManager::Get().GetPlatformFile();
     PF.CreateDirectoryTree(*Dir);
 
     const FString ModeStr = (Mode == EExperimentMode::OOP) ? TEXT("OOP") : TEXT("Mass");
-
     const FString FileName = FString::Printf(TEXT("%s_%s_N%d_%s.csv"),
-                                            *ModeStr, *RunTag, UnitsPerSide,
-                                            *FDateTime::Now().ToString(TEXT("%Y%m%d_%H%M%S")));
-                                             CsvFilePath = Dir / FileName;
+        *ModeStr, *RunTag, UnitsPerSide,
+        *FDateTime::Now().ToString(TEXT("%Y%m%d_%H%M%S")));
+    CsvFilePath = Dir / FileName;
 
     WriteCsvHeader();
 
     ExperimentStartTime = FPlatformTime::Seconds();
+    CombatStartTime = 0.0;
     SampleIndex = 0;
 
     World->GetTimerManager().SetTimer(WarmupTimer, this, &ARTSExperimentManager::OnWarmupEnd, WarmupTime, false);
+
+    UE_LOG(LogTemp, Warning, TEXT("[Experiment] start %s N=%d -> %s"),
+        *ModeStr, UnitsPerSide, *CsvFilePath);
 }
+
 
 void ARTSExperimentManager::OnWarmupEnd()
 {
@@ -84,6 +126,50 @@ void ARTSExperimentManager::OnWarmupEnd()
         SampleInterval, true, 0.f);
     World->GetTimerManager().SetTimer(EndTimer, this, &ARTSExperimentManager::OnExperimentEnd,
         DurationTime, false);
+}
+
+void ARTSExperimentManager::CleanupExperiment()
+{
+    auto* World = GetWorld();
+    if (!World) return;
+
+    World->GetTimerManager().ClearTimer(WarmupTimer);
+    World->GetTimerManager().ClearTimer(SampleTimer);
+    World->GetTimerManager().ClearTimer(EndTimer);
+
+    /* Delete all spawnable actors */
+    for (TActorIterator<ARTS_BasePawn> It(World); It; ++It)
+    {
+        It->Destroy();
+    }
+    for (ARTSActorSpawner* S : PlayerSpawners) if (S) S->GetSpawned();   
+    PlayerSpawners.Empty();
+    EnemySpawners.Empty();
+    CombatStartTime = 0.0;
+
+    LastSummary = FRTSExperimentSummary{};
+    CombatStartTime = 0.0;
+}
+
+void ARTSExperimentManager::SpawnAll()
+{
+    auto* World = GetWorld();
+    if (!World) return;
+
+    if (PlayerSpawners.Num() == 0 || EnemySpawners.Num() == 0)
+    {
+        for (TActorIterator<ARTSActorSpawner> It(World); It; ++It)
+        {
+            if (It->FractionID == 1)      PlayerSpawners.AddUnique(*It);
+            else if (It->FractionID == 2) EnemySpawners.AddUnique(*It);
+        }
+    }
+
+    for (ARTSActorSpawner* S : PlayerSpawners)
+        if (S) { S->NumOfSpawnActors = UnitsPerSide; S->SpawnActors(); }
+
+    for (ARTSActorSpawner* S : EnemySpawners)
+        if (S) { S->NumOfSpawnActors = UnitsPerSide; S->SpawnActors(); }
 }
 
 void ARTSExperimentManager::IssueAttackOrder()
@@ -129,13 +215,12 @@ void ARTSExperimentManager::OnSampleTick()
 void ARTSExperimentManager::OnExperimentEnd()
 {
     auto* World = GetWorld();
-    if (World)
-    {
-        World->GetTimerManager().ClearTimer(SampleTimer);
-    }
-    AppendCsvLine();   /* final */
+    if (World) World->GetTimerManager().ClearTimer(SampleTimer);
+
+    AppendCsvLine();
     FlushCsv();
     UE_LOG(LogTemp, Warning, TEXT("[Experiment] done -> %s"), *CsvFilePath);
+    OnExperimentFinished.Broadcast();
 }
 
 int32 ARTSExperimentManager::CountAlive(int32 FactionID, int32& OutEngaged) const
@@ -156,6 +241,121 @@ int32 ARTSExperimentManager::CountAlive(int32 FactionID, int32& OutEngaged) cons
         if (P->CombatComponent && P->CombatComponent->IsInCombat()) ++OutEngaged;
     }
     return Alive;
+}
+
+float ARTSExperimentManager::Percentile(TArray<float> Values, float P)
+{
+    if (Values.Num() == 0) return 0.f;
+    Values.Sort();
+    const float Idx = FMath::Clamp(P, 0.f, 1.f) * (Values.Num() - 1);
+    const int32 Lo = FMath::FloorToInt(Idx);
+    const int32 Hi = FMath::Min(Lo + 1, Values.Num() - 1);
+    return FMath::Lerp(Values[Lo], Values[Hi], Idx - Lo);
+}
+
+float ARTSExperimentManager::Mean(const TArray<float>& Values)
+{
+    if (Values.Num() == 0) return 0.f;
+    float S = 0.f;
+    for (float X : Values) S += X;
+    return S / Values.Num();
+}
+
+void ARTSExperimentManager::BuildSummaryFromCsv()
+{
+    LastSummary = FRTSExperimentSummary{};
+
+    const FString ModeStr = (Mode == EExperimentMode::OOP) ? TEXT("OOP") : TEXT("Mass");
+    LastSummary.Mode = ModeStr;
+    LastSummary.RunTag = RunTag;
+    LastSummary.UnitsPerSide = UnitsPerSide;
+    LastSummary.RunIndex = CurrentNIndex + 1;
+    LastSummary.RunTotal = FMath::Max(1, NSequence.Num());
+    LastSummary.CsvPath = CsvFilePath;
+
+    if (CsvLines.Num() <= 1) return;   
+
+    //  0 timestamp_s
+    //  1 combat_s
+    //  2 sample_idx
+    //  3 mode
+    //  4 tag
+    //  5 units_per_side
+    //  6 frame_ms
+    //  7 fps
+    //  8 gpu_ms
+    //  9 draw_calls
+    // 10 primitives
+    // 11 alive_p
+    // 12 engaged_p
+    // 13 alive_e
+    // 14 engaged_e
+
+    TArray<float> FrameMs, Fps, GpuMs, DrawCalls;
+    TArray<float> AliveP, EngagedP, AliveE, EngagedE;
+    FrameMs.Reserve(CsvLines.Num());
+    Fps.Reserve(CsvLines.Num());
+    GpuMs.Reserve(CsvLines.Num());
+    DrawCalls.Reserve(CsvLines.Num());
+    AliveP.Reserve(CsvLines.Num());
+    EngagedP.Reserve(CsvLines.Num());
+    AliveE.Reserve(CsvLines.Num());
+    EngagedE.Reserve(CsvLines.Num());
+
+    for (int32 i = 1; i < CsvLines.Num(); ++i)  
+    {
+        TArray<FString> Tokens;
+        CsvLines[i].ParseIntoArray(Tokens, TEXT(","), /*InCullEmpty*/ false);
+        if (Tokens.Num() < 15) continue;
+
+        FrameMs.Add(FCString::Atof(*Tokens[6]));
+        Fps.Add(FCString::Atof(*Tokens[7]));
+        GpuMs.Add(FCString::Atof(*Tokens[8]));
+        DrawCalls.Add(FCString::Atof(*Tokens[9]));
+        AliveP.Add(FCString::Atof(*Tokens[11]));
+        EngagedP.Add(FCString::Atof(*Tokens[12]));
+        AliveE.Add(FCString::Atof(*Tokens[13]));
+        EngagedE.Add(FCString::Atof(*Tokens[14]));
+
+        LastSummary.FrameMsHistory.Add(FrameMs.Last());
+        LastSummary.EngagedPHistory.Add(EngagedP.Last());
+        LastSummary.EngagedEHistory.Add(EngagedE.Last());
+    }
+
+    if (FrameMs.Num() == 0) return;
+
+    if (FrameMs.Num() > 0)
+        LastSummary.DurationSec = SampleIndex * SampleInterval;
+
+    LastSummary.AvgFps = Mean(Fps);
+    LastSummary.AvgFrameMs = Mean(FrameMs);
+    LastSummary.P95FrameMs = Percentile(FrameMs, 0.95f);
+    LastSummary.MaxFrameMs = Percentile(FrameMs, 1.0f);
+    LastSummary.AvgGpuMs = Mean(GpuMs);
+    LastSummary.AvgDrawCalls = Mean(DrawCalls);
+
+    LastSummary.AvgEngagedP = Mean(EngagedP);
+    LastSummary.AvgEngagedE = Mean(EngagedE);
+    LastSummary.PeakAliveP = static_cast<int32>(*Algo::MaxElement(AliveP));
+    LastSummary.PeakAliveE = static_cast<int32>(*Algo::MaxElement(AliveE));
+    LastSummary.SurvivorsP = static_cast<int32>(AliveP.Last());
+    LastSummary.SurvivorsE = static_cast<int32>(AliveE.Last());
+
+    // ---- Warnings ----
+    if (LastSummary.PeakAliveP > 0 && LastSummary.AvgEngagedP < 0.7f * LastSummary.PeakAliveP)
+        LastSummary.Warnings.Add(TEXT("EngagedP < 70% by PeakAliveP — some units idle"));
+
+    if (LastSummary.PeakAliveE > 0 && LastSummary.AvgEngagedE < 0.7f * LastSummary.PeakAliveE)
+        LastSummary.Warnings.Add(TEXT("EngagedE < 70% by PeakAliveE — some units idle"));
+
+    if (LastSummary.AvgFrameMs > 0.f && LastSummary.P95FrameMs > 3.f * LastSummary.AvgFrameMs)
+        LastSummary.Warnings.Add(TEXT("P95 Frame >> Mean Frame — frame (GC / streaming?)"));
+
+    if (LastSummary.PeakAliveP > 0 && LastSummary.SurvivorsP == 0 && LastSummary.SurvivorsE == 0)
+        LastSummary.Warnings.Add(TEXT("Maybe battle not finished"));
+
+    if (LastSummary.AvgEngagedP + LastSummary.AvgEngagedE == 0.f)
+        LastSummary.Warnings.Add(TEXT("Battle not begin"));
 }
 
 void ARTSExperimentManager::WriteCsvHeader()
@@ -199,6 +399,10 @@ void ARTSExperimentManager::AppendCsvLine()
 void ARTSExperimentManager::FlushCsv()
 {
     if (CsvFilePath.IsEmpty() || CsvLines.Num() == 0) return;
+
     FFileHelper::SaveStringArrayToFile(CsvLines, *CsvFilePath);
+
+    BuildSummaryFromCsv();   
+
     CsvLines.Reset();
 }
