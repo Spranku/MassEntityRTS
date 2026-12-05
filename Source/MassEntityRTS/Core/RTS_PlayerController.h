@@ -42,6 +42,9 @@ private:
 	TObjectPtr<UInputAction> CommandAction;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UInputAction> AttackAction;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<ARTSHUD> RTSHUD = nullptr;
 
 	UPROPERTY()
@@ -76,5 +79,8 @@ protected:
 
 	void SelectEnd(const FInputActionValue& Value);
 
+	void TryAttack(const FInputActionValue& Value);
+
 	void SelectMultiplyActors();
+
 };

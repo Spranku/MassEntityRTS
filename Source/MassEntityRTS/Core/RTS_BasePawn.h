@@ -8,6 +8,7 @@
 #include "Interfaces/NavigableInterface.h"
 #include "Interfaces/BasePawnInterface.h"
 #include "Interfaces/FractionInterface.h"
+#include "Interfaces/ActionsInterface.h"
 #include "Types/CommonData.h"
 #include "RTS_BasePawn.generated.h"
 
@@ -16,7 +17,7 @@ class USkeletalMeshComponent;
 class UFloatingPawnMovement;
 
 UCLASS()
-class MASSENTITYRTS_API ARTS_BasePawn : public APawn, public ISelectableInterface, public INavigableInterface, public IBasePawnInterface, public IFractionInterface
+class MASSENTITYRTS_API ARTS_BasePawn : public APawn, public ISelectableInterface, public INavigableInterface, public IBasePawnInterface, public IFractionInterface, public IActionsInterface
 {
 	GENERATED_BODY()
 

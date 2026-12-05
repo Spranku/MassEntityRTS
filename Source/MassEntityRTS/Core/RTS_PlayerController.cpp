@@ -36,9 +36,11 @@ void ARTS_PlayerController::SetupInputComponent()
 
 	if (auto* EnhancedInputComponent = Cast<UEnhancedInputComponent>(InputComponent))
 	{
+		UE_LOG(LogTemp, Warning, TEXT("Action bound"));
 		EnhancedInputComponent->BindAction(SelectAction, ETriggerEvent::Completed, this, &ARTS_PlayerController::Select);
 		EnhancedInputComponent->BindAction(SelectAction, ETriggerEvent::Started, this, &ARTS_PlayerController::SelectStart);
 		EnhancedInputComponent->BindAction(SelectAction, ETriggerEvent::Triggered, this, &ARTS_PlayerController::SelectOnGoing);
+		EnhancedInputComponent->BindAction(AttackAction, ETriggerEvent::Started, this, &ARTS_PlayerController::TryAttack);
 		EnhancedInputComponent->BindAction(SelectAction, ETriggerEvent::Completed, this, &ARTS_PlayerController::SelectEnd);
 
 
@@ -161,6 +163,34 @@ void ARTS_PlayerController::SelectEnd(const FInputActionValue& Value)
 	{
 		World->GetTimerManager().SetTimer(TimerHandle, this, &ARTS_PlayerController::SelectMultiplyActors, DELAY_TIME, false);
 	}
+
+}
+
+void ARTS_PlayerController::TryAttack(const FInputActionValue& Value)
+{
+	UE_LOG(LogTemp, Warning, TEXT("Try to attack!"));
+	if (SelectedActors.IsEmpty()) return;
+	
+
+	FHitResult HitResult;
+	GetHitResultUnderCursor(ECollisionChannel::ECC_Visibility, false, HitResult);
+
+	auto* TargetActor = HitResult.GetActor();
+	if (!TargetActor) return;
+
+	if (TargetActor->GetClass()->ImplementsInterface(USelectableInterface::StaticClass()))
+	{
+		UE_LOG(LogTemp, Error, TEXT("Found actor! %s"), *TargetActor->GetName());
+		for (auto* Actor : SelectedActors)
+		{
+			if (Actor && Actor->GetClass()->ImplementsInterface(UActionsInterface::StaticClass()))
+			{
+				IActionsInterface::Execute_Attack(Actor, TargetActor);
+			}
+		}
+	}
+	
+
 
 }
 
