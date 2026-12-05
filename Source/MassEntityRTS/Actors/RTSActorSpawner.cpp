@@ -1,56 +1,63 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "Actors/RTSActorSpawner.h"
 #include "Core/RTS_BasePawn.h"
+#include "Interfaces/FractionInterface.h"
 
-// Sets default values
 ARTSActorSpawner::ARTSActorSpawner()
 {
- 	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
-	PrimaryActorTick.bCanEverTick = false;
-
+    PrimaryActorTick.bCanEverTick = false;
 }
 
 void ARTSActorSpawner::SpawnActors()
 {
     auto* World = GetWorld();
-    if (!World) return;
+    if (!World || NumOfSpawnActors <= 0 || !SpawnClass) return;
 
-    if (NumOfSpawnActors <= 0) return;
+    SpawnedActors.Reset();
+    SpawnedActors.Reserve(NumOfSpawnActors);
 
-    if (!SpawnClass) return;
+    FActorSpawnParameters Params;
+    Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 
-    FActorSpawnParameters SpawnParams;
-    SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+    const FVector   Origin = GetActorLocation();
+    const FRotator  Rotation = GetActorRotation();
+    const FVector   Forward = Rotation.Vector();
+    const FVector   Right = FRotationMatrix(Rotation).GetUnitAxis(EAxis::Y);
 
-    const auto Origin = GetActorLocation();
-    const auto Rotation = GetActorRotation();
+    FRandomStream Stream(Seed);
 
+    const int32 Columns = FMath::Max(1, NumColumns);
     for (int32 i = 0; i < NumOfSpawnActors; ++i)
     {
-        FVector Offset(FMath::RandRange(-SpawnSpread.X, SpawnSpread.X),
-            FMath::RandRange(-SpawnSpread.Y, SpawnSpread.Y), 0.f);
-
-        FVector SpawnLocation = Origin + Offset;
-        FTransform SpawnTransform(Rotation, SpawnLocation);
-
-        auto* Spawned = World->SpawnActor<ARTS_BasePawn>(SpawnClass, SpawnTransform, SpawnParams);
-        if (Spawned)
+        FVector Offset;
+        if (bUseGrid)
         {
-            UE_LOG(LogTemp, Log, TEXT("Spawned %s at %s"), *Spawned->GetName(), *SpawnLocation.ToString());
+            const int32 Row = i / Columns;
+            const int32 Col = i % Columns;
+            Offset = Forward * (Row * CellSize) + Right * (Col * CellSize);
         }
         else
         {
-            UE_LOG(LogTemp, Error, TEXT("Failed to spawn actor #%d"), i);
+            Offset = FVector(
+                Stream.FRandRange(-SpawnSpread.X, SpawnSpread.X),
+                Stream.FRandRange(-SpawnSpread.Y, SpawnSpread.Y),
+                0.f);
         }
+
+        const FTransform T(Rotation, Origin + Offset);
+        auto* Spawned = World->SpawnActor<ARTS_BasePawn>(SpawnClass, T, Params);
+        if (!Spawned) continue;
+
+        /*if (Spawned->GetClass()->ImplementsInterface(UFractionInterface::StaticClass()))
+            IFractionInterface::Execute_SetFraction(Spawned, FractionID);*/
+
+        SpawnedActors.Add(Spawned);
     }
+
+    //UE_LOG(LogTemp, Log, TEXT("[Spawner %s] spawned %d / %d (grid=%d seed=%d)"),
+    //    *GetName(), SpawnedActors.Num(), NumOfSpawnActors, bUseGrid ? 1 : 0, Seed);
 }
 
-// Called when the game starts or when spawned
 void ARTSActorSpawner::BeginPlay()
 {
-	Super::BeginPlay();
+    Super::BeginPlay();
 }
-
-

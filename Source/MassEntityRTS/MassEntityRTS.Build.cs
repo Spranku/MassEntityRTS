@@ -21,7 +21,8 @@ public class MassEntityRTS : ModuleRules
 			"Niagara",
 			"UMG",
 			"Slate",
-			"AIModule"
+			"AIModule",
+			"RHI"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });

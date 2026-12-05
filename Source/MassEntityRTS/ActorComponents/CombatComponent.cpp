@@ -26,8 +26,6 @@ UCombatComponent::UCombatComponent()
 
 bool UCombatComponent::StartAttack(AActor* Target)
 {
-	if (!IsValid(Target)) { UE_LOG(LogTemp, Warning, TEXT("[%s] StartAttack: invalid target"), *GetOwner()->GetName()); return false; }
-	if (!IsHostile(Target)) { UE_LOG(LogTemp, Warning, TEXT("[%s] StartAttack: NOT hostile -> %s"), *GetOwner()->GetName(), *Target->GetName()); return false; }
 	if (!IsValid(Target) || !IsHostile(Target)) return false;
 
 	if (auto* HC = Target->FindComponentByClass<UHealthComponent>(); HC && HC->IsDead())
@@ -163,9 +161,6 @@ void UCombatComponent::TryPerformAttack()
 
 	if (!bUseAnimNotifyForDamage)
 		ApplyDamageToTarget();
-
-	UE_LOG(LogTemp, Warning, TEXT("[%s] BROADCAST OnAttackPerformed -> %s"),
-		*GetOwner()->GetName(), *CurrentTarget->GetName());
 
 	OnAttackPerformed.Broadcast(CurrentTarget.Get());
 }
