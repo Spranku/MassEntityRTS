@@ -36,21 +36,18 @@ void ARTS_PlayerController::SetupInputComponent()
 
 	if (auto* EnhancedInputComponent = Cast<UEnhancedInputComponent>(InputComponent))
 	{
+		UE_LOG(LogTemp, Warning, TEXT("Action bound"));
 		EnhancedInputComponent->BindAction(SelectAction, ETriggerEvent::Completed, this, &ARTS_PlayerController::Select);
 		EnhancedInputComponent->BindAction(SelectAction, ETriggerEvent::Started, this, &ARTS_PlayerController::SelectStart);
 		EnhancedInputComponent->BindAction(SelectAction, ETriggerEvent::Triggered, this, &ARTS_PlayerController::SelectOnGoing);
+		EnhancedInputComponent->BindAction(AttackAction, ETriggerEvent::Started, this, &ARTS_PlayerController::TryAttack);
 		EnhancedInputComponent->BindAction(SelectAction, ETriggerEvent::Completed, this, &ARTS_PlayerController::SelectEnd);
-
-
 		EnhancedInputComponent->BindAction(CommandAction, ETriggerEvent::Completed, this, &ARTS_PlayerController::CommandSelectedActors);
 	}
-
 }
 
 void ARTS_PlayerController::Select(const FInputActionValue& Value)
 {
-	//UE_LOG(LogTemp, Warning, TEXT("SelectAction"));
-
 	FHitResult HitResult;
 	GetHitResultUnderCursor(ECollisionChannel::ECC_Camera, false, HitResult);
 
@@ -67,8 +64,6 @@ void ARTS_PlayerController::Select(const FInputActionValue& Value)
 
 	if (SelectedActor)
 	{
-		//UE_LOG(LogTemp, Warning, TEXT("Selected Actor: %s"), *SelectedActor->GetName());
-
 		if (SelectedActor->GetClass()->ImplementsInterface(USelectableInterface::StaticClass()))
 		{
 			ISelectableInterface::Execute_SelectActor(SelectedActor, true);
@@ -162,6 +157,26 @@ void ARTS_PlayerController::SelectEnd(const FInputActionValue& Value)
 		World->GetTimerManager().SetTimer(TimerHandle, this, &ARTS_PlayerController::SelectMultiplyActors, DELAY_TIME, false);
 	}
 
+}
+
+void ARTS_PlayerController::TryAttack(const FInputActionValue& Value)
+{
+	UE_LOG(LogTemp, Warning, TEXT("Try to attack!"));
+	if (SelectedActors.IsEmpty()) return;
+	
+	TArray<AActor*> TargetsToCommand = SelectedActors;
+	if (TargetsToCommand.IsEmpty() && IsValid(SelectedActor))
+		TargetsToCommand.Add(SelectedActor);
+	if (TargetsToCommand.IsEmpty()) return;
+
+	FHitResult Hit;
+	GetHitResultUnderCursor(ECC_Visibility, false, Hit);
+	auto* TargetActor = Hit.GetActor();
+	if (!IsValid(TargetActor) || TargetActor == this) return;
+
+	for (auto* Unit : TargetsToCommand)
+		if (IsValid(Unit) && Unit->GetClass()->ImplementsInterface(UActionsInterface::StaticClass()))
+			IActionsInterface::Execute_Attack(Unit, TargetActor);
 }
 
 void ARTS_PlayerController::SelectMultiplyActors()
