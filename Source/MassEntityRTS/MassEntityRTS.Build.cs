@@ -22,8 +22,18 @@ public class MassEntityRTS : ModuleRules
 			"UMG",
 			"Slate",
 			"AIModule",
-			"RHI"
-		});
+			"RHI",
+            "MassCore",
+            "MassEntity",
+			"MassCommon",
+			"MassMovement",
+			"MassNavigation",
+			"MassSpawner",
+			"MassActors",
+			"MassRepresentation",
+			"MassLOD",
+			"MassSignals"
+        });
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });
 
