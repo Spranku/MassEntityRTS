@@ -2,6 +2,9 @@
 
 
 #include "Mass/MassDeathProcessor.h"
+#include "Async/Async.h"
+#include "Engine/World.h"
+#include "MassEntitySubsystem.h"
 #include "MassExecutionContext.h"
 #include "MassEntityQuery.h"
 #include "MassEntityManager.h"
@@ -34,13 +37,27 @@ void UMassDeathProcessor::Execute(FMassEntityManager& EntityManager, FMassExecut
                     ToKill.Add(Ctx.GetEntity(i));
         });
 
-    for (FMassEntityHandle E : ToKill)
-    {
-        if (AMassUnitProxy* P = FMassProxyRegistry::Find(E))
-            P->Destroy();
+    if (ToKill.Num() == 0) return;
 
-        FMassProxyRegistry::Unregister(E);
-        if (EntityManager.IsEntityValid(E))
-            EntityManager.DestroyEntity(E);
-    }
+    auto* World = Context.GetWorld();
+    TWeakObjectPtr<UWorld> WeakWorld = World;
+    TSharedPtr<TArray<FMassEntityHandle>> Shared = MakeShared<TArray<FMassEntityHandle>>(MoveTemp(ToKill));
+
+    AsyncTask(ENamedThreads::GameThread, [Shared, WeakWorld]()
+        {
+            auto* W = WeakWorld.Get();
+            if (!W) return;
+            auto* MassSub = W->GetSubsystem<UMassEntitySubsystem>();
+            if (!MassSub) return;
+            FMassEntityManager& EM = MassSub->GetMutableEntityManager();
+
+            for (FMassEntityHandle E : *Shared)
+            {
+                if (AMassUnitProxy* P = FMassProxyRegistry::Find(E))
+                    P->Destroy();
+                FMassProxyRegistry::Unregister(E);
+                if (EM.IsEntityValid(E))
+                    EM.DestroyEntity(E);
+            }
+        });
 }

@@ -52,8 +52,8 @@ void AMassUnitSpawner::SpawnUnits()
                 FFractionFragment::StaticStruct(),
                 FCombatFragment::StaticStruct(),
                 FMoveTargetFragment::StaticStruct(),
-                FPlayerTag::StaticStruct(),
-                FEnemyTag::StaticStruct()
+                //FPlayerTag::StaticStruct(),
+                //FEnemyTag::StaticStruct()
             });
 
         FMassEntityHandle Entity = EM.CreateEntity(Archetype);
@@ -114,7 +114,7 @@ void AMassUnitSpawner::ClearUnits()
     SpawnedProxies.Reset();
     SpawnedEntities.Reset();
 
-    FMassProxyRegistry::Clear();
+    //FMassProxyRegistry::Clear();
 }
 
 

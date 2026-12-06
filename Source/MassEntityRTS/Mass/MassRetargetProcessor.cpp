@@ -10,7 +10,7 @@
 #include "Mass/MassProxyRegistry.h"
 #include "Mass/MassUnitProxy.h"
 
-UMassRetargetProcessor::UMassRetargetProcessor() : Query(*this)
+UMassRetargetProcessor::UMassRetargetProcessor() : Query(*this), AllQuery(*this)
 {
 	ExecutionFlags = (int32)EProcessorExecutionFlags::All;
 	ProcessingPhase = EMassProcessingPhase::PrePhysics;
@@ -23,23 +23,21 @@ void UMassRetargetProcessor::ConfigureQueries(const TSharedRef<FMassEntityManage
 	Query.AddRequirement<FFractionFragment>(EMassFragmentAccess::ReadOnly);
 	Query.AddRequirement<FHealthFragment>(EMassFragmentAccess::ReadOnly);
 	Query.AddRequirement<FTransformFragment>(EMassFragmentAccess::ReadOnly);
+
+    AllQuery.AddRequirement<FHealthFragment>(EMassFragmentAccess::ReadOnly);
+    AllQuery.AddRequirement<FFractionFragment>(EMassFragmentAccess::ReadOnly);
+    AllQuery.AddRequirement<FTransformFragment>(EMassFragmentAccess::ReadOnly);
 }
 
 void UMassRetargetProcessor::Execute(FMassEntityManager& EntityManager, FMassExecutionContext& Context)
 {
     /* At begin gets all entities with want fragments */
     TArray<FMassEntityHandle> All;
-    {
-        FMassEntityQuery AllQuery(EntityManager.AsShared()); // temp query
-        AllQuery.AddRequirement<FHealthFragment>(EMassFragmentAccess::ReadOnly);
-        AllQuery.AddRequirement<FFractionFragment>(EMassFragmentAccess::ReadOnly);
-        AllQuery.AddRequirement<FTransformFragment>(EMassFragmentAccess::ReadOnly);
-        AllQuery.ForEachEntityChunk(Context, [&](FMassExecutionContext& Ctx)
-            {
-                for (int32 i = 0; i < Ctx.GetNumEntities(); ++i)
-                    All.Add(Ctx.GetEntity(i));
-            });
-    }
+    AllQuery.ForEachEntityChunk(Context, [&](FMassExecutionContext& Ctx)
+        {
+            for (int32 i = 0; i < Ctx.GetNumEntities(); ++i)
+                All.Add(Ctx.GetEntity(i));
+        });
 
     Query.ForEachEntityChunk(Context, [&](FMassExecutionContext& Ctx)
         {

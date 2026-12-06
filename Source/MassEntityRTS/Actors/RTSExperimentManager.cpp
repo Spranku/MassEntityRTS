@@ -16,6 +16,8 @@
 #include "RHIStats.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Algo/MaxElement.h"
+#include "Mass/MassUnitSpawner.h"
+#include "Mass/MassProxyRegistry.h"
 
 ARTSExperimentManager::ARTSExperimentManager()
 {
@@ -142,6 +144,12 @@ void ARTSExperimentManager::CleanupExperiment()
     {
         It->Destroy();
     }
+
+    /* Mass - clear entities and proxy */
+    for (TActorIterator<AMassUnitSpawner> It(World); It; ++It)
+        It->ClearUnits();
+    FMassProxyRegistry::Clear();
+
     for (ARTSActorSpawner* S : PlayerSpawners) if (S) S->GetSpawned();   
     PlayerSpawners.Empty();
     EnemySpawners.Empty();
@@ -156,20 +164,55 @@ void ARTSExperimentManager::SpawnAll()
     auto* World = GetWorld();
     if (!World) return;
 
-    if (PlayerSpawners.Num() == 0 || EnemySpawners.Num() == 0)
+    if (Mode == EExperimentMode::Mass)
     {
-        for (TActorIterator<ARTSActorSpawner> It(World); It; ++It)
+        TArray<AMassUnitSpawner*> MassPlayer, MassEnemy;
+        for (TActorIterator<AMassUnitSpawner> It(World); It; ++It)
         {
-            if (It->FractionID == 1)      PlayerSpawners.AddUnique(*It);
-            else if (It->FractionID == 2) EnemySpawners.AddUnique(*It);
+            if (It->FractionID == 1) MassPlayer.Add(*It);
+            else                     MassEnemy.Add(*It);
         }
+
+        auto DistributeAndSpawn = [this](TArray<AMassUnitSpawner*>& Arr)
+            {
+                if (Arr.Num() == 0) return;
+                const int32 Base = UnitsPerSide / Arr.Num();
+                const int32 Rem = UnitsPerSide % Arr.Num();
+                for (int32 i = 0; i < Arr.Num(); ++i)
+                {
+                    Arr[i]->NumOfSpawnActors = Base + (i < Rem ? 1 : 0);
+                    Arr[i]->SpawnUnits();
+                }
+            };
+        DistributeAndSpawn(MassPlayer);
+        DistributeAndSpawn(MassEnemy);
+
+        UE_LOG(LogTemp, Warning, TEXT("[Experiment] Mass spawn: N=%d, players=%d, enemies=%d"),
+            UnitsPerSide, MassPlayer.Num(), MassEnemy.Num());
+        return;
     }
 
-    for (ARTSActorSpawner* S : PlayerSpawners)
-        if (S) { S->NumOfSpawnActors = UnitsPerSide; S->SpawnActors(); }
+    // OOP
+    TArray<ARTSActorSpawner*> OopPlayer, OopEnemy;
+    for (TActorIterator<ARTSActorSpawner> It(World); It; ++It)
+    {
+        if (It->FractionID == 1)      OopPlayer.AddUnique(*It);
+        else if (It->FractionID == 2) OopEnemy.AddUnique(*It);
+    }
 
-    for (ARTSActorSpawner* S : EnemySpawners)
-        if (S) { S->NumOfSpawnActors = UnitsPerSide; S->SpawnActors(); }
+    auto DistributeOOP = [this](TArray<ARTSActorSpawner*>& Arr)
+        {
+            if (Arr.Num() == 0) return;
+            const int32 Base = UnitsPerSide / Arr.Num();
+            const int32 Rem = UnitsPerSide % Arr.Num();
+            for (int32 i = 0; i < Arr.Num(); ++i)
+            {
+                Arr[i]->NumOfSpawnActors = Base + (i < Rem ? 1 : 0);
+                Arr[i]->SpawnActors();
+            }
+        };
+    DistributeOOP(OopPlayer);
+    DistributeOOP(OopEnemy);
 }
 
 void ARTSExperimentManager::IssueAttackOrder()

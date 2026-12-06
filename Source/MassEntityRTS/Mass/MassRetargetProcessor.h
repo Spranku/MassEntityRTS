@@ -27,5 +27,5 @@ protected:
 private:
 
     FMassEntityQuery Query;
-	
+    FMassEntityQuery AllQuery;
 };
