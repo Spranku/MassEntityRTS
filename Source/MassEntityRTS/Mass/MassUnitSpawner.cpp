@@ -72,7 +72,9 @@ void AMassUnitSpawner::SpawnUnits()
         CF.Damage = 10.f;
         CF.AttackRange = 220.f;
         CF.AttackCooldown = 1.f;
+        CF.bCombatEnabled = false;
         CF.LastAttackTime = -BIG_NUMBER;
+
 
         /* Tag of fraction */
         if (FractionID == 1) 

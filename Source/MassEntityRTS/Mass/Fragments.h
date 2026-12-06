@@ -31,6 +31,7 @@ struct FCombatFragment : public FMassFragment
     float Damage = 10.f;
     float AttackRange = 220.f;
     float AttackCooldown = 1.f;
+    bool bCombatEnabled = false;
     float LastAttackTime = -BIG_NUMBER;
     FMassEntityHandle Target; 
 };

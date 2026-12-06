@@ -1,6 +1,10 @@
 #include "Actors/RTSExperimentManager.h"
 #include "Actors/RTSActorSpawner.h"
 #include "Core/RTS_BasePawn.h"
+#include "MassEntitySubsystem.h"
+#include "MassEntityManager.h"
+#include "Mass/Fragments.h"
+#include "Mass/MassProxyRegistry.h"
 #include "ActorComponents/HealthComponent.h"
 #include "ActorComponents/CombatComponent.h"
 #include "Interfaces/FractionInterface.h"
@@ -17,7 +21,6 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Algo/MaxElement.h"
 #include "Mass/MassUnitSpawner.h"
-#include "Mass/MassProxyRegistry.h"
 
 ARTSExperimentManager::ARTSExperimentManager()
 {
@@ -119,7 +122,30 @@ void ARTSExperimentManager::StartExperiment()
 void ARTSExperimentManager::OnWarmupEnd()
 {
     CombatStartTime = FPlatformTime::Seconds();
-    IssueAttackOrder();
+
+    if (Mode == EExperimentMode::Mass)
+    {
+        /* Enable battle for all entities */
+        auto* World = GetWorld();
+        if (World)
+        {
+            auto* MassSub = World->GetSubsystem<UMassEntitySubsystem>();
+            if (MassSub)
+            {
+                FMassEntityManager& EM = MassSub->GetMutableEntityManager();
+                for (auto& Pair : FMassProxyRegistry::Get())
+                {
+                    if (FCombatFragment* C = EM.GetFragmentDataPtr<FCombatFragment>(Pair.Key))
+                        C->bCombatEnabled = true;
+                }
+            }
+        }
+    }
+    else
+    {
+        // OOP
+        IssueAttackOrder();
+    }
 
     auto* World = GetWorld();
     if (!World) return;
@@ -218,33 +244,37 @@ void ARTSExperimentManager::IssueAttackOrder()
     auto* World = GetWorld();
     if (!World) return;
 
-    /* Player attack near enemy */
     TArray<ARTS_BasePawn*> Players, Enemies;
     for (TActorIterator<ARTS_BasePawn> It(World); It; ++It)
     {
         ARTS_BasePawn* P = *It;
         if (!P || !P->HealthComponent || P->HealthComponent->IsDead()) continue;
         if (!P->GetClass()->ImplementsInterface(UFractionInterface::StaticClass())) continue;
-
         const int32 F = IFractionInterface::Execute_GetFraction(P);
         (F == 1 ? Players : Enemies).Add(P);
     }
     if (Players.Num() == 0 || Enemies.Num() == 0) return;
 
-    for (auto* Player : Players)
-    {
-        /* Near enemy */
-        ARTS_BasePawn* Best = nullptr;
-        float BestSq = FLT_MAX;
-        for (auto* E : Enemies)
+    auto AssignTargets = [](TArray<ARTS_BasePawn*>& Self, TArray<ARTS_BasePawn*>& Other)
         {
-            if (!E->HealthComponent || E->HealthComponent->IsDead()) continue;
-            const float D = FVector::DistSquared2D(Player->GetActorLocation(), E->GetActorLocation());
-            if (D < BestSq) { BestSq = D; Best = E; }
-        }
-        if (Best && Player->GetClass()->ImplementsInterface(UActionsInterface::StaticClass()))
-            IActionsInterface::Execute_Attack(Player, Best);
-    }
+            for (ARTS_BasePawn* S : Self)
+            {
+                if (!S) continue;
+                ARTS_BasePawn* Best = nullptr;
+                float BestSq = FLT_MAX;
+                for (ARTS_BasePawn* O : Other)
+                {
+                    if (!O || !O->HealthComponent || O->HealthComponent->IsDead()) continue;
+                    const float D = FVector::DistSquared2D(S->GetActorLocation(), O->GetActorLocation());
+                    if (D < BestSq) { BestSq = D; Best = O; }
+                }
+                if (Best && S->GetClass()->ImplementsInterface(UActionsInterface::StaticClass()))
+                    IActionsInterface::Execute_Attack(S, Best);
+            }
+        };
+
+    AssignTargets(Players, Enemies);
+    AssignTargets(Enemies, Players);
 }
 
 void ARTSExperimentManager::OnSampleTick()

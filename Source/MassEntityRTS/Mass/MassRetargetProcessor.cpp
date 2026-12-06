@@ -49,6 +49,7 @@ void UMassRetargetProcessor::Execute(FMassEntityManager& EntityManager, FMassExe
 
             for (int32 i = 0; i < N; ++i)
             {
+                if (!Combats[i].bCombatEnabled) continue;
                 if (Health[i].bDead) continue;
 
                 /* Already has alive target - stay */

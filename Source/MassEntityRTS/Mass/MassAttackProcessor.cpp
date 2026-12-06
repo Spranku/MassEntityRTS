@@ -37,6 +37,7 @@ void UMassAttackProcessor::Execute(FMassEntityManager& EntityManager, FMassExecu
 
             for (int32 i = 0; i < N; ++i)
             {
+                if (!Combats[i].bCombatEnabled) continue;
                 if (Health[i].bDead) continue;
                 if (!EntityManager.IsEntityValid(Combats[i].Target)) continue;
 

@@ -40,6 +40,7 @@ void UMassMoveProcessor::Execute(FMassEntityManager& EntityManager, FMassExecuti
             const int32 N = Ctx.GetNumEntities();
             for (int32 i = 0; i < N; ++i)
             {
+                if (!Combats[i].bCombatEnabled) continue;
                 if (Health[i].bDead) continue;
                 if (!EntityManager.IsEntityValid(Combats[i].Target)) continue;
 
