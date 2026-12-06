@@ -14,6 +14,7 @@ UMassSyncTransformProcessor::UMassSyncTransformProcessor() : Query(*this) // Aut
 	ExecutionFlags = (int32)EProcessorExecutionFlags::All;
 	ProcessingPhase = EMassProcessingPhase::PrePhysics;
 	bAutoRegisterWithProcessingPhases = true;
+	bRequiresGameThreadExecution = true;
 }
 
 void UMassSyncTransformProcessor::ConfigureQueries(const TSharedRef<FMassEntityManager>& EntityManager)

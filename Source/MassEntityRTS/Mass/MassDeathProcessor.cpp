@@ -18,6 +18,7 @@ UMassDeathProcessor::UMassDeathProcessor() : Query(*this)
     ExecutionFlags = (int32)EProcessorExecutionFlags::All;
     ProcessingPhase = EMassProcessingPhase::PostPhysics;
     bAutoRegisterWithProcessingPhases = true;
+    bRequiresGameThreadExecution = true;
 }
 
 void UMassDeathProcessor::ConfigureQueries(const TSharedRef<FMassEntityManager>& EntityManager)
@@ -39,25 +40,13 @@ void UMassDeathProcessor::Execute(FMassEntityManager& EntityManager, FMassExecut
 
     if (ToKill.Num() == 0) return;
 
-    auto* World = Context.GetWorld();
-    TWeakObjectPtr<UWorld> WeakWorld = World;
-    TSharedPtr<TArray<FMassEntityHandle>> Shared = MakeShared<TArray<FMassEntityHandle>>(MoveTemp(ToKill));
+    for (FMassEntityHandle E : ToKill)
+    {
+        if (AMassUnitProxy* P = FMassProxyRegistry::Find(E))
+            P->Destroy();
+        FMassProxyRegistry::Unregister(E);
 
-    AsyncTask(ENamedThreads::GameThread, [Shared, WeakWorld]()
-        {
-            auto* W = WeakWorld.Get();
-            if (!W) return;
-            auto* MassSub = W->GetSubsystem<UMassEntitySubsystem>();
-            if (!MassSub) return;
-            FMassEntityManager& EM = MassSub->GetMutableEntityManager();
-
-            for (FMassEntityHandle E : *Shared)
-            {
-                if (AMassUnitProxy* P = FMassProxyRegistry::Find(E))
-                    P->Destroy();
-                FMassProxyRegistry::Unregister(E);
-                if (EM.IsEntityValid(E))
-                    EM.DestroyEntity(E);
-            }
-        });
+        if (EntityManager.IsEntityValid(E))
+            EntityManager.Defer().DestroyEntity(E);   // async API
+    }
 }

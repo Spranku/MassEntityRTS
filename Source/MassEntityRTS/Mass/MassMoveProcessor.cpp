@@ -15,6 +15,7 @@ UMassMoveProcessor::UMassMoveProcessor() : Query(*this)
     ExecutionFlags = (int32)EProcessorExecutionFlags::All;
     ProcessingPhase = EMassProcessingPhase::PrePhysics;
     bAutoRegisterWithProcessingPhases = true;
+    bRequiresGameThreadExecution = true;
 }
 
 void UMassMoveProcessor::ConfigureQueries(const TSharedRef<FMassEntityManager>& EntityManager)
