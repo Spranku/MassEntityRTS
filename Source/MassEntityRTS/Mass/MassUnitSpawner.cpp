@@ -10,6 +10,7 @@
 #include "MassCommonFragments.h"
 #include "MassEntityHandle.h"
 #include "Engine/World.h"
+#include "MassProxyRegistry.h"
 
 // Sets default values
 AMassUnitSpawner::AMassUnitSpawner()
@@ -81,6 +82,7 @@ void AMassUnitSpawner::SpawnUnits()
 
         /* Link entiny <-> proxy: storage proxt in SpawnedProxies, and entity in SpawnedEntities */
         SpawnedProxies.Add(Proxy);
+        FMassProxyRegistry::Register(Entity, Proxy);
         SpawnedEntities.Add(Entity);
 
         /* Callback for Sync processor: Actor`s Tag to entity */
@@ -95,16 +97,24 @@ void AMassUnitSpawner::ClearUnits()
 {
     auto* World = GetWorld();
     if (!World) return;
+
     auto* MassSub = World->GetSubsystem<UMassEntitySubsystem>();
     if (MassSub)
     {
         FMassEntityManager& EM = MassSub->GetMutableEntityManager();
         for (FMassEntityHandle E : SpawnedEntities)
-            if (EM.IsEntityValid(E)) EM.DestroyEntity(E);
+            if (EM.IsEntityValid(E))
+            {
+                FMassProxyRegistry::Unregister(E);
+                EM.DestroyEntity(E);
+            }
     }
+
     for (AMassUnitProxy* P : SpawnedProxies) if (P) P->Destroy();
     SpawnedProxies.Reset();
     SpawnedEntities.Reset();
+
+    FMassProxyRegistry::Clear();
 }
 
 
