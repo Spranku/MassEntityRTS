@@ -4,6 +4,7 @@
 #include "MassEntityHandle.h"
 #include "Fragments.generated.h"
 
+/* ECS components */
 USTRUCT()
 struct FHealthFragment : public FMassFragment
 {
