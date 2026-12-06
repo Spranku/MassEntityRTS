@@ -10,8 +10,7 @@
 #include "Mass/MassProxyRegistry.h"
 #include "Mass/MassUnitProxy.h"
 
-UMassRetargetProcessor::UMassRetargetProcessor()
-	: Query(*this)
+UMassRetargetProcessor::UMassRetargetProcessor() : Query(*this)
 {
 	ExecutionFlags = (int32)EProcessorExecutionFlags::All;
 	ProcessingPhase = EMassProcessingPhase::PrePhysics;
@@ -57,6 +56,7 @@ void UMassRetargetProcessor::Execute(FMassEntityManager& EntityManager, FMassExe
                 /* Already has alive target - stay */
                 if (EntityManager.IsEntityValid(Combats[i].Target))
                 {
+                    /* Health fragment */
                     const auto* TH = EntityManager.GetFragmentDataPtr<FHealthFragment>(Combats[i].Target);
                     if (TH && !TH->bDead) continue;
                 }
@@ -72,12 +72,15 @@ void UMassRetargetProcessor::Execute(FMassEntityManager& EntityManager, FMassExe
                 {
                     if (Other == Self) continue;
 
+                    /* Health fragment */
                     const auto* OH = EntityManager.GetFragmentDataPtr<FHealthFragment>(Other);
                     if (!OH || OH->bDead) continue;
 
+                    /* Fraction fragment */
                     const auto* OF = EntityManager.GetFragmentDataPtr<FFractionFragment>(Other);
                     if (!OF || OF->ID == MyFac) continue;
 
+                    /* Transform fragment */
                     const auto* OT = EntityManager.GetFragmentDataPtr<FTransformFragment>(Other);
                     if (!OT) continue;
 

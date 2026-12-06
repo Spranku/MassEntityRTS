@@ -9,8 +9,7 @@
 #include "Mass/MassProxyRegistry.h"
 #include "Mass/MassUnitProxy.h"
 
-UMassSyncTransformProcessor::UMassSyncTransformProcessor()
-	: Query(*this) // Auto registration Query in processor (replacing Query.RegisterWithProcessor(*this))
+UMassSyncTransformProcessor::UMassSyncTransformProcessor() : Query(*this) // Auto registration Query in processor (replacing Query.RegisterWithProcessor(*this))
 {
 	ExecutionFlags = (int32)EProcessorExecutionFlags::All;
 	ProcessingPhase = EMassProcessingPhase::PrePhysics;
@@ -26,6 +25,7 @@ void UMassSyncTransformProcessor::Execute(FMassEntityManager& EntityManager, FMa
 {
 	Query.ForEachEntityChunk(Context, [](FMassExecutionContext& ChunkContext)
 		{
+			/* Transform fragment */
 			const TConstArrayView<FTransformFragment> Transforms = ChunkContext.GetFragmentView<FTransformFragment>();
 			const int32 N = ChunkContext.GetNumEntities();
 
