@@ -21,8 +21,19 @@ public class MassEntityRTS : ModuleRules
 			"Niagara",
 			"UMG",
 			"Slate",
-			"AIModule"
-		});
+			"AIModule",
+			"RHI",
+            "MassCore",
+            "MassEntity",
+			"MassCommon",
+			"MassMovement",
+			"MassNavigation",
+			"MassSpawner",
+			"MassActors",
+			"MassRepresentation",
+			"MassLOD",
+			"MassSignals"
+        });
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });
 

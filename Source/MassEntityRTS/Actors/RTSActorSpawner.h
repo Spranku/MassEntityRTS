@@ -23,13 +23,35 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawner")
 	FVector2D SpawnSpread = FVector2D(100.f, 100.f);
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawner")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawner") 
+	float CellSize = 100.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawner") 
+	int32 NumColumns = 10;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawner") 
+	int32 Seed = 1337;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawner") 
+	bool bUseGrid = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawner") 
 	TSubclassOf<ARTS_BasePawn> SpawnClass;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawner") 
+	int32 FractionID = 1;
 
 	UFUNCTION(BlueprintCallable)
 	void SpawnActors();
 
+	UFUNCTION(BlueprintPure)
+	TArray<ARTS_BasePawn*> GetSpawned() const { return SpawnedActors; }
+
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
+
+private:
+	UPROPERTY() 
+	TArray<ARTS_BasePawn*> SpawnedActors;
 };

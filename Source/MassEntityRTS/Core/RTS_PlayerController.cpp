@@ -59,12 +59,12 @@ void ARTS_PlayerController::SetupInputComponent()
 	if (auto* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 	{
 		Subsystem->AddMappingContext(DefaultInputMappingContext, 0);
-		UE_LOG(LogTemp, Warning, TEXT("Success add maxipng context"));
+		//UE_LOG(LogTemp, Warning, TEXT("Success add maxipng context"));
 	}
 
 	if (auto* EnhancedInputComponent = Cast<UEnhancedInputComponent>(InputComponent))
 	{
-		UE_LOG(LogTemp, Warning, TEXT("Action bound"));
+		//UE_LOG(LogTemp, Warning, TEXT("Action bound"));
 		EnhancedInputComponent->BindAction(SelectAction, ETriggerEvent::Completed, this, &ARTS_PlayerController::Select);
 		EnhancedInputComponent->BindAction(SelectAction, ETriggerEvent::Started, this, &ARTS_PlayerController::SelectStart);
 		EnhancedInputComponent->BindAction(SelectAction, ETriggerEvent::Triggered, this, &ARTS_PlayerController::SelectOnGoing);
@@ -139,7 +139,7 @@ void ARTS_PlayerController::CommandSelectedActors(const FInputActionValue& Value
 				if (FractionID != ActorFraction) return;
 			}
 
-			UE_LOG(LogTemp, Warning, TEXT("CommandAction: %s"), *SelectedActor->GetName());
+			//UE_LOG(LogTemp, Warning, TEXT("CommandAction: %s"), *SelectedActor->GetName());
 
 			if (SelectedActor->GetClass()->ImplementsInterface(UNavigableInterface::StaticClass()))
 			{
@@ -155,7 +155,7 @@ void ARTS_PlayerController::SelectStart(const FInputActionValue& Value)
 	GetMousePosition(MouseX, MouseY);
 
 	SelectionStartPosition = FVector2D(MouseX, MouseY);
-	UE_LOG(LogTemp, Display, TEXT("Selection started"));
+	//UE_LOG(LogTemp, Display, TEXT("Selection started"));
 }
 
 void ARTS_PlayerController::SelectOnGoing(const FInputActionValue& Value)
@@ -172,7 +172,7 @@ void ARTS_PlayerController::SelectOnGoing(const FInputActionValue& Value)
 
 void ARTS_PlayerController::SelectEnd(const FInputActionValue& Value)
 {
-	UE_LOG(LogTemp, Warning, TEXT("Select End"));
+	//UE_LOG(LogTemp, Warning, TEXT("Select End"));
 	constexpr float DELAY_TIME = 0.2f;
 
 	if (!RTSHUD) return;
