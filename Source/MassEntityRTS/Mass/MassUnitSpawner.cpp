@@ -113,8 +113,6 @@ void AMassUnitSpawner::ClearUnits()
     for (AMassUnitProxy* P : SpawnedProxies) if (P) P->Destroy();
     SpawnedProxies.Reset();
     SpawnedEntities.Reset();
-
-    //FMassProxyRegistry::Clear();
 }
 
 

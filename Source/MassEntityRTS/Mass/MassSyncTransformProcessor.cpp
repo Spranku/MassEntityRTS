@@ -24,20 +24,39 @@ void UMassSyncTransformProcessor::ConfigureQueries(const TSharedRef<FMassEntityM
 
 void UMassSyncTransformProcessor::Execute(FMassEntityManager& EntityManager, FMassExecutionContext& Context)
 {
-	Query.ForEachEntityChunk(Context, [](FMassExecutionContext& ChunkContext)
-		{
-			/* Transform fragment */
-			const TConstArrayView<FTransformFragment> Transforms = ChunkContext.GetFragmentView<FTransformFragment>();
-			const int32 N = ChunkContext.GetNumEntities();
+    Query.ForEachEntityChunk(Context, [&](FMassExecutionContext& Ctx)
+        {
+            const auto Transforms = Ctx.GetFragmentView<FTransformFragment>();
+            const int32 N = Ctx.GetNumEntities();
 
-			for (int32 i = 0; i < N; ++i)
-			{
-				const FMassEntityHandle E = ChunkContext.GetEntity(i);
-				if (AMassUnitProxy* P = FMassProxyRegistry::Find(E))
-				{
-					const FTransform& Transform = Transforms[i].GetTransform();
-					P->SetActorLocationAndRotation(Transform.GetLocation(), Transform.GetRotation());
-				}
-			}
-		});
+            for (int32 i = 0; i < N; ++i)
+            {
+                const FMassEntityHandle E = Ctx.GetEntity(i);
+                AMassUnitProxy* P = FMassProxyRegistry::Find(E);
+                if (!P) continue;
+
+                /* Death won`t move or animated */
+                if (const FHealthFragment* H = EntityManager.GetFragmentDataPtr<FHealthFragment>(E); H && H->bDead)
+                {
+                    if (!P->bIsDead) { P->bIsDead = true; P->SpeedForAnim = 0.f; }
+                    continue;
+                }
+
+                const FTransform& T = Transforms[i].GetTransform();
+                const float Delta = FVector::Dist2D(P->GetActorLocation(), T.GetLocation());
+
+                P->SpeedForAnim = (Delta > 0.5f) ? 600.0f : 0.f;
+
+                if (const FCombatFragment* C = EntityManager.GetFragmentDataPtr<FCombatFragment>(E))
+                {
+                    if (C->LastAttackTime > P->LastPlayedAttackTime)
+                    {
+                        P->LastPlayedAttackTime = C->LastAttackTime;
+                        P->PlayAttackMontage();
+                    }
+                }
+
+                P->SetActorLocationAndRotation(T.GetLocation(), T.GetRotation());
+            }
+        });
 }

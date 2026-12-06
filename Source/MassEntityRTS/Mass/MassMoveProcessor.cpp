@@ -1,4 +1,4 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
 #include "Mass/MassMoveProcessor.h"
@@ -43,7 +43,6 @@ void UMassMoveProcessor::Execute(FMassEntityManager& EntityManager, FMassExecuti
                 if (Health[i].bDead) continue;
                 if (!EntityManager.IsEntityValid(Combats[i].Target)) continue;
 
-                /* Transform fragment */
                 const auto* TT = EntityManager.GetFragmentDataPtr<FTransformFragment>(Combats[i].Target);
                 if (!TT) continue;
 
@@ -52,21 +51,23 @@ void UMassMoveProcessor::Execute(FMassEntityManager& EntityManager, FMassExecuti
                 const FVector Dir = Goal - Pos;
                 const float Dist = Dir.Size2D();
 
-                /* Inside attack radius - idle */
-                if (Dist <= Combats[i].AttackRange * 0.95f) continue;
-
-                constexpr float Speed = 400.f;   
-                const FVector Step = Dir.GetSafeNormal2D() * Speed * Dt;
-                Pos += Step;
-
                 FTransform NewT = Trans[i].GetTransform();
-                NewT.SetLocation(Pos);
 
-                /* Rotate to direction (Yaw only) */
-                const FRotator Desired(0.f, Dir.Rotation().Yaw, 0.f);
-                const FRotator Current = NewT.Rotator();
-                const FRotator Smoothed = FMath::RInterpTo(Current, Desired, Dt, 8.f);
-                NewT.SetRotation(Smoothed.Quaternion());
+                if (Dist > 1.f)   
+                {
+                    const FRotator Desired(0.f, Dir.Rotation().Yaw, 0.f);
+                    const FRotator Current = NewT.Rotator();
+                    const FRotator Smoothed = FMath::RInterpTo(Current, Desired, Dt, 8.f);
+                    NewT.SetRotation(Smoothed.Quaternion());
+                }
+
+                if (Dist > Combats[i].AttackRange * 0.95f)
+                {
+                    constexpr float Speed = 600.0f;
+                    Pos += Dir.GetSafeNormal2D() * Speed * Dt;
+                    NewT.SetLocation(Pos);
+
+                }
 
                 Trans[i].SetTransform(NewT);
             }

@@ -43,9 +43,13 @@ void UMassDeathProcessor::Execute(FMassEntityManager& EntityManager, FMassExecut
     for (FMassEntityHandle E : ToKill)
     {
         if (AMassUnitProxy* P = FMassProxyRegistry::Find(E))
-            P->Destroy();
+        {
+            P->bIsDead = true;
+            P->SpeedForAnim = 0.f;
+            P->PlayDeathMontage();
+            P->SetLifeSpan(2.5f);
+        }
         FMassProxyRegistry::Unregister(E);
-
         if (EntityManager.IsEntityValid(E))
             EntityManager.Defer().DestroyEntity(E);   // async API
     }

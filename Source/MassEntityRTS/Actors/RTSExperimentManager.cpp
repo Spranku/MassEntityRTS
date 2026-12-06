@@ -187,8 +187,6 @@ void ARTSExperimentManager::SpawnAll()
         DistributeAndSpawn(MassPlayer);
         DistributeAndSpawn(MassEnemy);
 
-        UE_LOG(LogTemp, Warning, TEXT("[Experiment] Mass spawn: N=%d, players=%d, enemies=%d"),
-            UnitsPerSide, MassPlayer.Num(), MassEnemy.Num());
         return;
     }
 
