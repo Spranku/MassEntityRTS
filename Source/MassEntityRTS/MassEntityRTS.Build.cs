@@ -20,8 +20,20 @@ public class MassEntityRTS : ModuleRules
 			"GameplayStateTreeModule",
 			"Niagara",
 			"UMG",
-			"Slate"
-		});
+			"Slate",
+			"AIModule",
+			"RHI",
+            "MassCore",
+            "MassEntity",
+			"MassCommon",
+			"MassMovement",
+			"MassNavigation",
+			"MassSpawner",
+			"MassActors",
+			"MassRepresentation",
+			"MassLOD",
+			"MassSignals"
+        });
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });
 
